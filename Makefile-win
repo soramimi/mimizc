@@ -51,6 +51,7 @@ SYNC_FILES = from pathlib import Path; import filecmp, shutil; \
 
 sync: qt
 	@"$(PYTHON)" -c "$(SYNC_FILES)"
+	@"$(PYTHON)" -c "from tools.prepare import Path, sync_icons; sync_icons(Path('$(MOZC_DIR)'))"
 
 package: sync
 	cd /d "$(SRC)" && "$(BAZELISK)" --nowindows_enable_symlinks build package $(BUILD_FLAGS)

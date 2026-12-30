@@ -1595,3 +1595,53 @@ index abcdf6c..9fd957c 100644
      *command->mutable_output() = private_context->last_output();
      private_context->GetUiElementManager()->OnUpdate(text_service, context);
    }
+diff --git a/src/gui/tool/BUILD.bazel b/src/gui/tool/BUILD.bazel
+index 1c4726b..966d775 100644
+--- a/src/gui/tool/BUILD.bazel
++++ b/src/gui/tool/BUILD.bazel
+@@ -115,6 +115,7 @@ mozc_win32_resource_from_template(
+     manifests = [
+         "mozc_tool.exe.manifest",
+     ],
++    resources = ["//data/images/win:product_icon.ico"],
+     tags = MOZC_TAGS.WIN_ONLY,
+     target_compatible_with = ["@platforms//os:windows"],
+ )
+diff --git a/src/gui/about_dialog/about_dialog.cc b/src/gui/about_dialog/about_dialog.cc
+index d457b92..ac36cbd 100644
+--- a/src/gui/about_dialog/about_dialog.cc
++++ b/src/gui/about_dialog/about_dialog.cc
+@@ -98,6 +98,8 @@ AboutDialog::AboutDialog(QWidget *parent)
+   setAutoFillBackground(true);
+   std::string version_info = "(" + Version::GetMozcVersion() + ")";
+   version_label->setText(QLatin1String(version_info.c_str()));
++  // The product and issue links point to the upstream Mozc project.
++  label_terms->setText(label_terms->text().replace("[ProductName]", "Mozc"));
+   GuiUtil::ReplaceWidgetLabels(this);
+ 
+   QPalette palette;
+@@ -118,6 +120,24 @@ AboutDialog::AboutDialog(QWidget *parent)
+   SetLabelText(label_terms);
+   SetLabelText(label_credits);
+ 
++  const bool japanese = QLocale::system().language() == QLocale::Japanese;
++  const QString notice = japanese
++      ? QStringLiteral("原作（Mozc）　%1\n改変版（Mimizc）　%2\n\n"
++                       "Mimizc は Google とは関係のない独立したプロジェクトです。")
++      : QStringLiteral("Original (Mozc)  %1\nModifications (Mimizc)  %2\n\n"
++                       "Mimizc is an independent project unaffiliated with Google.");
++  label_6->setText(notice.arg(label_6->text(),
++      QStringLiteral("Copyright 2026 Shinichi Fuchita a.k.a. soramimi")));
++
++  // The upstream form uses fixed coordinates for a single copyright line.
++  const QSize body = gridLayout_3->sizeHint().expandedTo(gridLayoutWidget_2->size());
++  gridLayoutWidget_2->resize(body);
++  const int dialog_width = body.width() + 20;
++  pushButton->move(dialog_width - pushButton->width(),
++                   gridLayoutWidget_2->geometry().bottom() + 10);
++  color_frame->resize(dialog_width + 20, pushButton->geometry().bottom() + 12);
++  setFixedSize(dialog_width, color_frame->y() + color_frame->height());
++
+   product_image_ =
+       std::make_unique<QImage>(QLatin1String(":/product_logo.png"));
+ }

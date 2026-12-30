@@ -94,4 +94,4 @@ ESET Security 20.0.7.0 の検証環境では、この未署名の DLL が「信�
 - [開発計画](PLAN.md)
 - 上流調査時点の [構成](docs/architecture.md)・[リビジョンと配布条件](docs/upstream.md)・[ビルド資料](docs/build.md)
 
-上流の C++ ソースと辞書はビルド準備時に取得します。`src/mimizc` に共通 UI、`patches` に上流との接続部分があります。上流由来のアイコンを使用しており、独自ロゴは未定です。
+上流の C++ ソースと辞書はビルド準備時に取得します。`src/mimizc` に共通 UI、`patches` に上流との接続部分があります。製品アイコンの原画は [mimizc.png](mimizc.png) です。原画を変更したら Windows PowerShell で `./tools/export_icons.ps1` を実行し、`assets/` の ICO と PNG も一緒に更新してください。
