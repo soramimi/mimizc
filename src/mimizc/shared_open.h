@@ -1,6 +1,7 @@
 #pragma once
 
 #include <windows.h>
+#include <aclapi.h>
 #include <sddl.h>
 
 #include <cstdint>
@@ -38,23 +39,27 @@ class SharedOpen {
     LPWSTR sid = nullptr;
     if (!ConvertSidToStringSidW(groups->Groups[0].Sid, &sid)) return false;
     const std::wstring name = std::wstring(L"Local\\Mimizc.Open.v1.") + sid + suffix;
-    // SECTION_MAP_READ | SECTION_MAP_WRITE, for this logon only.
-    const std::wstring acl = std::wstring(L"D:P(A;;0x6;;;") + sid + L")";
+    // Include READ_CONTROL so clients can validate an existing mapping.
+    const std::wstring acl = std::wstring(L"D:P(A;;0x20006;;;") + sid + L")";
     LocalFree(sid);
     PSECURITY_DESCRIPTOR descriptor = nullptr;
     if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(
             acl.c_str(), SDDL_REVISION_1, &descriptor, nullptr)) return false;
     SECURITY_ATTRIBUTES attr{sizeof(attr), descriptor, FALSE};
-    HANDLE mapping = OpenFileMappingW(FILE_MAP_READ | FILE_MAP_WRITE, FALSE, name.c_str());
+    HANDLE mapping = OpenFileMappingW(kAccess, FALSE, name.c_str());
     if (!mapping && GetLastError() == ERROR_FILE_NOT_FOUND) {
       mapping = CreateFileMappingW(INVALID_HANDLE_VALUE, &attr, PAGE_READWRITE,
                                    0, sizeof(LONG64), name.c_str());
       // Another process may have created it with limited access meanwhile.
       if (!mapping && GetLastError() == ERROR_ACCESS_DENIED)
-        mapping = OpenFileMappingW(FILE_MAP_READ | FILE_MAP_WRITE, FALSE, name.c_str());
+        mapping = OpenFileMappingW(kAccess, FALSE, name.c_str());
     }
     LocalFree(descriptor);
     if (!mapping) return false;
+    if (!IsLogonOnly(mapping, groups->Groups[0].Sid)) {
+      CloseHandle(mapping);
+      return false;
+    }
     word_ = static_cast<LONG64*>(MapViewOfFile(
         mapping, FILE_MAP_READ | FILE_MAP_WRITE, 0, 0, sizeof(LONG64)));
     // A view alone does not keep the name available to later openers.
@@ -95,6 +100,26 @@ class SharedOpen {
   }
 
  private:
+  static constexpr DWORD kAccess = FILE_MAP_READ | FILE_MAP_WRITE | READ_CONTROL;
+
+  static bool IsLogonOnly(HANDLE mapping, PSID sid) {
+    PSECURITY_DESCRIPTOR security = nullptr;
+    PACL acl = nullptr;
+    if (GetSecurityInfo(mapping, SE_KERNEL_OBJECT, DACL_SECURITY_INFORMATION,
+                        nullptr, nullptr, &acl, nullptr, &security) != ERROR_SUCCESS)
+      return false;
+    void* raw = nullptr;
+    bool valid = false;
+    if (acl && acl->AceCount == 1 && GetAce(acl, 0, &raw)) {
+      auto* ace = static_cast<ACCESS_ALLOWED_ACE*>(raw);
+      valid = ace->Header.AceType == ACCESS_ALLOWED_ACE_TYPE &&
+              ace->Mask == kAccess &&
+              EqualSid(sid, &ace->SidStart);
+    }
+    LocalFree(security);
+    return valid;
+  }
+
   HANDLE handle_ = nullptr;
   LONG64* word_ = nullptr;
 };

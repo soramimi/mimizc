@@ -15,6 +15,7 @@ P0 は次の機能が依存する基盤、P1 は通常利用に必要な検証�
 - [x] P0-5　未確定文字列、遅延通知、共有先の停止を扱い、入力継続を確認する。
   - 未確定時は TSF の実コンポジションを確認し、終了通知後に再読込。MSVC 単体試験、共有元終了後の x86 継続、両 TIP ビルド、Bazel の tip_input_mode_manager_test・tip_candidate_list_test・tip_surrounding_text_test 合格。
 - [ ] P1-1　アプリ・権限・ログオンをまたぐ試験を行い、動作範囲を記録する。
+  - 一部実施。x86/x64 の別プロセスで ACL 不一致時の接続拒否と復旧を確認。両検証環境のログオン ID は同じだったため別ログオンの確認には含めない。下記実機試験は未完了。
 - [ ] P2-1　ひらがな・カタカナ等の入力モード共有は、オン・オフ共有の安定後に別途判断する。
 
 ## 位置付けと範囲
@@ -71,3 +72,28 @@ P0 は次の機能が依存する基盤、P1 は通常利用に必要な検証�
 | x86/x64、通常・昇格、保護ブラウザー、別ログオン | 対応範囲を記録し、非対応時も入力を妨げず、別ログオンに伝播しない |
 
 P0 の合格後に PLAN3 の統合へ進む。P1 の未検証環境は対応済みに含めない。
+
+### P1-1　2026-12-31 の検証記録
+
+Windows x64、VS 2022、Bazel 9.0.2。新規ツリー build/plan2 で検証し、別の新規ツリーにも同じパッチを適用して TIP ソースの一致を確認した。インストール済みの IME と設定は変更していない。
+
+| 検証対象 | 結果 |
+| --- | --- |
+| mozc_tip32、mozc_tip64、mozc_broker_main | release_build でビルド成功 |
+| tip_input_mode_manager_test、tip_candidate_list_test、tip_surrounding_text_test | キャッシュを使わず 3 件合格 |
+| x86・x64 テストプログラム間の開閉値と寿命 | 同じログオンで双方の起動順、同時更新、保持プロセス終了を確認 |
+| 異なるアクセス許可で同名の共有領域を先に作成 | 両アーキテクチャで接続を拒否し、既存領域の解放後に新規接続成功 |
+| 実アプリのフォーカス移動・未確定中の切り替え | 新版未導入のため未確認。別プロセスのメモ帳で上表の往復操作を行い、最初のキーと未確定文字列を確認する |
+| 通常・昇格、Chrome・Edge、同一ユーザーの別ログオン | 未確認。保護ブラウザーは TIP の読み込み可否を先に確認する。別ログオンではそれぞれ逆の値を設定し、他方で変わらないことを確認する |
+
+再現には VS の開発者コマンドプロンプトで次を実行する。テストはランダムな専用名を使い、運用中の共有値を変更しない。
+
+```bat
+rem x86
+cl /nologo /std:c++20 /EHsc /Isrc /Fo:build/shared_open_x86.obj /Fe:build/shared_open_x86.exe tests/shared_open_test.cc advapi32.lib
+rem x64
+cl /nologo /std:c++20 /EHsc /Isrc /Fo:build/shared_open_x64.obj /Fe:build/shared_open_x64.exe tests/shared_open_test.cc advapi32.lib
+cl /nologo /std:c++20 /EHsc /Isrc /Fo:build/input_control_test.obj /Fe:build/input_control_test.exe tests/input_control_test.cc
+build\input_control_test.exe
+python tests/shared_open_test.py
+```

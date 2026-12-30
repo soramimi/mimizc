@@ -2,11 +2,40 @@
 #include <cassert>
 #include <iostream>
 
+// An existing name with the wrong ACL must not be trusted, even when this
+// process can open the object. Only disposable test names are used here.
+void CheckFallback(const std::wstring& suffix) {
+  HANDLE token = nullptr;
+  assert(OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token));
+  DWORD length = 0;
+  GetTokenInformation(token, TokenLogonSid, nullptr, 0, &length);
+  std::vector<BYTE> buffer(length);
+  assert(GetTokenInformation(token, TokenLogonSid, buffer.data(), length, &length));
+  CloseHandle(token);
+  LPWSTR sid = nullptr;
+  assert(ConvertSidToStringSidW(
+      reinterpret_cast<TOKEN_GROUPS*>(buffer.data())->Groups[0].Sid, &sid));
+  const std::wstring name = std::wstring(L"Local\\Mimizc.Open.v1.") + sid + suffix;
+  LocalFree(sid);
+  HANDLE other = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE,
+                                    0, 8, name.c_str());
+  assert(other && GetLastError() != ERROR_ALREADY_EXISTS);
+  mimizc::SharedOpen state;
+  assert(!state.Connect(suffix));
+  assert(!state.Read() && !state.Publish(true));
+  CloseHandle(other);
+  assert(state.Connect(suffix) && !state.Read());
+}
+
 int wmain(int argc, wchar_t** argv) {
   using mimizc::SharedOpen;
   if (argc != 3) return 1;
   const std::wstring suffix = std::wstring(L".test.") + argv[1];
   const std::wstring mode = argv[2];
+  if (mode == L"fallback") {
+    CheckFallback(suffix);
+    return 0;
+  }
   SharedOpen state;
   if (!state.Connect(suffix)) return 2;
   if (mode == L"hold") {
