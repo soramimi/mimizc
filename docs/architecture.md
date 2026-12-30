@@ -2,7 +2,7 @@
 
 [固定した上流と採用方針](upstream.md) · [ビルドと検証計画](build.md)
 
-以下のパスは各リポジトリの `src/` 起点。現状は固定 SHA のソースから確認した。変更案と実機検証は未実施。
+以下のパスは各リポジトリの `src/` 起点。固定 SHA の無改造版を調べた時点の記録。変更後の動作と検証範囲は [Mimizc のビルドと検証](mimizc.md) を参照。
 
 **共用する範囲は候補モデル、Qt の描画、文字計測までとする。** 表示更新には既存の RendererCommand を使える。Windows は TSF の表示許可とコールバック、Linux は IBus の入力コンテキストと座標系をそれぞれ維持する。特に Linux の外部 Qt ウィンドウではクリックの戻り経路に追加実装が要る。
 
@@ -32,7 +32,7 @@ flowchart LR
 | クリック | `renderer/win32/candidate_window.cc` の CandidateWindow::HandleMouseEvent が行の矩形から id を引き、選択または HIGHLIGHT_CANDIDATE を送る。RendererServerSendCommand は登録メッセージで receiver_handle 宛てに PostMessage する。WPARAM が種別、LPARAM が ID。 |
 | 入力側への復帰 | `win32/tip/tip_text_service.cc` の InitRendererCallbackWindow はメッセージフィルターを設定。OnRendererCallback がその時点のフォーカスと基底コンテキストを取得し、`win32/tip/tip_edit_session.cc` の TipEditSession::OnRendererCallbackAsync → OnSessionCommandAsync → 当該コンテキストのクライアントへ戻す。 |
 
-**変更案**　最初は Win32Server の受信、監視、コールバックを残し、WindowManager の主候補表示だけを切替可能にする。Qt のイベントループと Win32 メッセージ処理の共存、低整合性での Qt プラグイン読み込みを先に試す。TSF DLL に Qt をリンクしない。フォーカス非取得、混在 DPI、縦書きの配置には既存の `renderer/win32/win32_dpi_util.cc` と TSF 座標を使う。既存の戻りメッセージには表示世代がない。フォーカス移動後の古いクリックを ID 一致だけで許可しない。送信元と受信側で同じ表示を識別できるか検証し、不十分なら対になる通知の拡張まで独自クリックを無効にする。
+**調査時の変更案**　最初は Win32Server の受信、監視、コールバックを残し、WindowManager の主候補表示だけを切替可能にする。Qt のイベントループと Win32 メッセージ処理の共存、低整合性での Qt プラグイン読み込みを先に試す。TSF DLL に Qt をリンクしない。フォーカス非取得、混在 DPI、縦書きの配置には既存の `renderer/win32/win32_dpi_util.cc` と TSF 座標を使う。既存の戻りメッセージには表示世代がない。フォーカス移動後の古いクリックを ID 一致だけで許可しない。送信元と受信側で同じ表示を識別できるか検証し、不十分なら対になる通知の拡張まで独自クリックを無効にする。
 
 ## Linux IBus と Qt
 
@@ -41,9 +41,9 @@ flowchart LR
 - **標準表示**　`unix/ibus/ibus_candidate_window_handler.cc` の IBusCandidateWindowHandler が UpdateLookupTable を呼ぶ。CandidateClicked は index を UpdateCandidateIDMapping で作った unique_candidate_ids_ に照合し、範囲外と無効 ID を除外。SELECT_CANDIDATE → client の SendCommand → UpdateAll で応答を反映する。
 - **外部表示**　`unix/ibus/candidate_window_handler.cc` の CandidateWindowHandler::SendUpdateCommand は preedit_rectangle、PID、IBus 種別、フォント等を送る。`renderer/qt/` の qt_renderer_main.cc → qt_server.cc の QtServer::StartServer が QApplication を起動。qt_ipc_server.cc の QtIpcServer::Process → qt_ipc_thread.cc の QtIpcThread::EmitUpdated → QtServer::Update でデシリアライズし、GUI スレッドの QtWindowManager::ExecCommand に渡す。受信時の応答は空で、後日のクリックを返す経路には使えない。
 - **再利用できる部分**　`renderer/qt/qt_window_manager.cc` の QTableWidget、CandidateTableDelegate、セル描画、スクロールバー、情報表示、テーマ処理。GetWindowPosition は IBus の物理座標を Qt の仮想座標に変換し、`renderer/window_util.cc` で位置を調整する。横書きを前提とするため Windows の composition_target を直接渡せない。
-- **未接続部分**　同ファイルの OnClicked は cellClicked から呼ばれるが、送信先が null なら即時終了する。`qt_window_manager.h` で初期値は null。固定版の `git grep -n SetSendCommandInterface -- renderer/qt` は宣言と定義だけ。QtServer は QObject で Windows の RendererServer 登録処理を通らず、共通 RendererServerSendCommand の送信本体も _WIN32 内にある。Qt 側の SHUTDOWN も未実装。
+- **無改造版の未接続部分**　同ファイルの OnClicked は cellClicked から呼ばれるが、送信先が null なら即時終了する。`qt_window_manager.h` で初期値は null。固定版の `git grep -n SetSendCommandInterface -- renderer/qt` は宣言と定義だけ。QtServer は QObject で Windows の RendererServer 登録処理を通らず、共通 RendererServerSendCommand の送信本体も _WIN32 内にある。Qt 側の SHUTDOWN も未実装。
 
-**変更案**　まず標準表示でクリックを保証する。外部表示には IBus engine 所有のローカルな返送口を試作する。送信相手を検証し、入力コンテキスト、表示世代、候補 ID を突き合わせ、受信後は IBus のイベントループで既存の SendCommand と UpdateAll に合流する。ページ変更、非表示、フォーカス喪失、再起動で旧世代を破棄する。ID 欠落、遅延、重複、別アプリへの切替をテストする。描画側に別の変換セッションを作らない。
+**調査時の変更案**　まず標準表示でクリックを保証する。外部表示には IBus engine 所有のローカルな返送口を試作する。送信相手を検証し、入力コンテキスト、表示世代、候補 ID を突き合わせ、受信後は IBus のイベントループで既存の SendCommand と UpdateAll に合流する。ページ変更、非表示、フォーカス喪失、再起動で旧世代を破棄する。ID 欠落、遅延、重複、別アプリへの切替をテストする。描画側に別の変換セッションを作らない。
 
 ## 表示を退避する条件
 

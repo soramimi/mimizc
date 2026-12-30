@@ -1,0 +1,58 @@
+# Windows x64 / GNU Make (native Windows build)
+# Run from the repository root: make -f Makefile-win
+# Use MOZC_DIR=build/mozc-win for a separate, fresh source tree.
+SHELL := cmd.exe
+.SHELLFLAGS := /d /c
+.DEFAULT_GOAL := package
+
+PYTHON := python
+BAZELISK := bazelisk
+MOZC_DIR := build/mozc
+SRC := $(MOZC_DIR)/src
+THIRD := $(SRC)/third_party
+MSI := $(SRC)/bazel-bin/win32/installer/Mozc64.msi
+# By default Qt prompts for license confirmation on the first build.
+QT_FLAGS :=
+
+# Keep the startup option before "build". No Developer Mode required.
+LLVM_INCLUDE := third_party/llvm/lib/clang/23/include
+BUILD_FLAGS := --config release_build --platforms=//:windows-x86_64 \
+               --noenable_runfiles --host_copt=/I$(LLVM_INCLUDE) --copt=/I$(LLVM_INCLUDE)
+
+CHECK_REVISION = from tools.prepare import MOZC; import subprocess, sys; \
+    rev = subprocess.check_output(['git','-C','$(MOZC_DIR)','rev-parse','HEAD'], text=True); \
+    sys.exit(0 if rev.strip() == MOZC else 'Unexpected Mozc revision. Use a fresh MOZC_DIR.')
+
+.PHONY: package prepare deps qt sync
+
+prepare:
+	@if not exist "$(MOZC_DIR)" "$(PYTHON)" tools/prepare.py --dest "$(MOZC_DIR)"
+	@"$(PYTHON)" -c "$(CHECK_REVISION)"
+	@git -C "$(MOZC_DIR)" apply --reverse --check "$(abspath patches/mimizc.patch)"
+
+# Avoid unpacking large archives again, including after a partial setup.
+DEPS_FLAGS = $(if $(wildcard $(SRC)/$(LLVM_INCLUDE)/emmintrin.h),--nollvm) \
+             $(if $(wildcard $(THIRD)/msys64/usr/bin/bash.exe),--nomsys2) \
+             $(if $(wildcard $(THIRD)/ninja/ninja.exe),--noninja) \
+             $(if $(wildcard $(THIRD)/qt/lib/Qt6Widgets.lib),--noqt)
+
+deps: prepare
+	cd /d "$(SRC)" && "$(PYTHON)" build_tools/update_deps.py $(strip $(DEPS_FLAGS))
+
+qt: deps
+	@cd /d "$(SRC)" && if not exist "third_party/qt/lib/Qt6Widgets.lib" "$(PYTHON)" build_tools/build_qt.py --release --target_arch=x64 $(QT_FLAGS)
+
+# src/mimizc is authoritative. Only copy changed files into the prepared tree.
+SYNC_FILES = from pathlib import Path; import filecmp, shutil; \
+    dst = Path('$(SRC)/mimizc'); dst.mkdir(exist_ok=True); \
+    files = (p for p in Path('src/mimizc').iterdir() if p.is_file()); \
+    [shutil.copyfile(p, dst/p.name) for p in files \
+     if not (dst/p.name).exists() or not filecmp.cmp(p, dst/p.name, shallow=False)]
+
+sync: qt
+	@"$(PYTHON)" -c "$(SYNC_FILES)"
+
+package: sync
+	cd /d "$(SRC)" && "$(BAZELISK)" --nowindows_enable_symlinks build package $(BUILD_FLAGS)
+	@if not exist "$(MSI)" exit /b 1
+	@echo MSI: $(MSI)

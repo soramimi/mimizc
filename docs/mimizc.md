@@ -38,15 +38,11 @@ IBus 専用なら両方の `--fcitx5` と Bazel の `//unix/fcitx5:fcitx5-mozc.s
 
 ## Windows x64
 
-[上流の前提](build.md) に従い Visual Studio 2022 の C++ と Windows SDK、Python、Bazelisk、.NET を準備する。PowerShell で以下を順に実行し、Qt のライセンスを確認する。
+[上流の前提](build.md) に従い Visual Studio 2022 の C++ と ATL、Windows SDK、Git、Python、CMake、Bazelisk、.NET、Windows 版 GNU Make を準備する。リポジトリ直下の PowerShell で実行し、初回は Qt のライセンスを確認する。
 
 ```powershell
-python tools/prepare.py
-Set-Location build/mozc/src
-python build_tools/update_deps.py
-python build_tools/build_qt.py --release --target_arch=x64
-bazelisk build package --config release_build --platforms=//:windows-x86_64
-Get-Item bazel-bin/win32/installer/Mozc64.msi
+make -f Makefile-win
+Get-Item build/mozc/src/bazel-bin/win32/installer/Mozc64.msi
 ```
 
 MSI の内部ビルド名は Mozc64.msi。表示名は Mimizc。TSF の CLSID と言語プロファイル GUID、サービス名、MSI の UpgradeCode を独立させた。検証用 Windows で復元できる状態を用意し、MSI 導入後に日本語キーボード一覧で登録を確認する。設定はインストール先の `mimizc_tool.exe` に上記と同じ引数を渡す。削除は別の IME に切り替え、設定の「インストールされているアプリ」で Mimizc をアンインストールする。これらの操作と、32 bit アプリからの利用、既存 IME との共存は未検証。
@@ -77,4 +73,4 @@ Cloud での確認環境は Debian 13 x86_64、GCC 14.2、Bazel 9.0.2、Qt 6.8.2
 - 無改造版で変換・セッションの 3 ターゲット、変更版で CI 定義の Linux 回帰テスト 12 ターゲットに合格。辞書の保存・再読込、エクスポートと再インポートを含む。
 - Qt 単体テストで外観保存・初期化、画面端、縦横、負の ID、ID なし、古いクリック、タイムアウトを確認。
 - IBus で `nihongo` から「日本語」への確定を Xvfb の標準候補、Qt のマウス選択、レンダラー起動失敗、X11 を無効にした Weston 上で確認。設定・単語登録・辞書編集の各ウィンドウも起動。Fcitx5 は展開した deb のプラグインをロードし D-Bus の確定通知を確認。
-- Windows のビルドと実機試験、実際のインストールと削除、GNOME・KDE や個別アプリの組み合わせ、読み上げソフト、高 DPI 実機、性能測定、署名、配布条件の最終確認は残っている。CI は定義のみ。これらを検証済みのサポート対象には含めない。
+- Windows x64 の MSI 生成と外観設定の単独テストは成功。Windows での入力試験、実際のインストールと削除、GNOME・KDE や個別アプリの組み合わせ、読み上げソフト、高 DPI 実機、性能測定、署名、配布条件の最終確認は残っている。CI は定義のみ。これらを検証済みのサポート対象には含めない。

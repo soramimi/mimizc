@@ -1,17 +1,50 @@
 # Mimizc（みみずく）
 
-Mozc を使う日本語入力メソッド。パッケージ名と識別名は `mimizc`。Linux で変換・確定まで試せる開発版です。Windows TSF 版は実機検証待ちです。
+Mozc を使う日本語入力メソッド。パッケージ名と識別名は `mimizc`。Linux で変換・確定まで試せる開発版です。Windows x64 版は MSI を生成できます。TSF 登録と実アプリでの入力は未検証です。
 
 | 環境 | 候補の表示 | 確認した範囲 |
 | --- | --- | --- |
 | X11 + IBus | Qt 6 または IBus | Xvfb で候補クリック・キー確定、レンダラー起動失敗時の標準表示 |
 | Wayland + IBus | IBus | Weston のヘッドレス環境で候補通知と確定 |
 | Fcitx5 | フレームワークのパネル | Xvfb でアドオンの読込と D-Bus 経由の変換・確定 |
-| Windows x64 | TSF の表示許可に従い Qt 6 または従来の Win32 描画 | パッチ適用と静的確認まで |
+| Windows x64 | TSF の表示許可に従い Qt 6 または従来の Win32 描画 | MSI 生成、外観設定の保存・復元・初期化の単独テスト |
+
+## ビルドと導入
+
+リポジトリ直下から実行します。初回は固定した Mozc のソース、辞書、ビルド用の依存ファイルをダウンロードします。署名と再配布条件の確認、インストールと削除の実機試験が残っているため、復元できる検証環境を使ってください。
+
+### Windows x64
+
+Git、Windows 版 GNU Make、Python 3.12 以上、CMake、Bazelisk、.NET SDK、Visual Studio 2022 の MSVC v143（x64/x86）と ATL、Windows 11 SDK を用意します。ローカルでは GNU Make 4.4.1、Python 3.13.2、.NET SDK 10、Bazel 9.0.2、Qt 6.9.1 を使用しました。
+
+```powershell
+make -f Makefile-win
+```
+
+初回は Qt のライセンスを確認してください。再実行時は既存の依存ファイルを再利用し、共通 UI の変更を反映します。シンボリックリンク作成権限がない場合の Bazel 設定も [Makefile-win](Makefile-win) に含まれます。別の作業ツリーで試す場合は `make -f Makefile-win MOZC_DIR=build/mozc-win` を使えます。
+
+既定の出力は `build/mozc/src/bazel-bin/win32/installer/Mozc64.msi` です。製品の表示名は **Mimizc** です。導入後は日本語キーボードの一覧で登録を確認します。削除時は別の IME に切り替え、Windows の「インストールされているアプリ」から Mimizc を選びます。
+
+### Linux x86_64
+
+Debian 13 系を想定しています。Git、C++20 対応コンパイラ、Python 3、Bazelisk を用意してください。以下は IBus と Fcitx5 の両方を含むパッケージを作成する手順です。
+
+```sh
+sudo apt install build-essential pkg-config dpkg-dev gettext qt6-base-dev qt6-qpa-plugins libibus-1.0-dev libfcitx5core-dev fcitx5-modules-dev libxkbcommon-dev
+python3 tools/prepare.py --fcitx5
+(cd build/mozc/src && bazelisk build --config release_build package //unix/fcitx5:fcitx5-mozc.so)
+python3 tools/deb.py --fcitx5
+dpkg-deb --info dist/mimizc.deb
+dpkg-deb --contents dist/mimizc.deb
+```
+
+IBus 専用なら両方の `--fcitx5` と Bazel の `//unix/fcitx5:fcitx5-mozc.so` を省いてください。Fcitx5 は既定の `use_server=true` で同じ変換サーバーを利用します。ライブラリ依存はビルド環境に合わせて記録されるため、別のディストリビューション向けには対象環境で作り直してください。
+
+検証環境で `sudo apt install ./dist/mimizc.deb` を実行して再ログインします。削除時は別の入力ソースに切り替えて Mimizc を一覧から外し、`sudo apt remove mimizc` を実行して再ログインしてください。
 
 ## 使い方
 
-[ビルド・導入・削除手順](docs/mimizc.md) に従って導入し、利用する入力メソッドの一覧に Mimizc を追加します。IBus でひらがなから開始するには **Mimizc:あ**（`mimizc-on`）を選択します。Fcitx5 の入力メソッド名は **Mimizc** です。
+導入後、利用する入力メソッドの一覧に Mimizc を追加します。IBus でひらがなから開始するには **Mimizc:あ**（`mimizc-on`）を選択します。Fcitx5 の入力メソッド名は **Mimizc** です。
 
 ローマ字入力で `nihongo` を打ち、スペースで変換します。スペースを再度押すと候補を移動できます。矢印や Page Up / Page Down、数字選択、文節操作はキーマップに従います。Enter で確定します。
 
@@ -19,8 +52,26 @@ Mozc を使う日本語入力メソッド。パッケージ名と識別名は `m
 
 入力方式、学習、変換、キー割り当ては設定ツールで変更できます。辞書ツールでは辞書を選び、読み・単語・品詞・コメントの編集、検索、削除、取り込み、書き出しを行います。既存の Mozc から移行する場合はユーザー辞書をエクスポートし、Mimizc の新しい辞書にインポートしてください。自動移行は行いません。
 
+### 設定と辞書ツールの起動
+
+| 用途 | Linux のコマンド |
+| --- | --- |
+| 設定・カスタムキーマップ | `/usr/lib/mimizc/mimizc_tool --mode=config_dialog` |
+| 単語登録 | `/usr/lib/mimizc/mimizc_tool --mode=word_register_dialog` |
+| 辞書の管理・検索・インポート・エクスポート | `/usr/lib/mimizc/mimizc_tool --mode=dictionary_tool` |
+| バージョン | `/usr/lib/mimizc/mimizc_tool --mode=about_dialog` |
+
+Windows ではインストール先の `mimizc_tool.exe` に同じ引数を渡します。変換用プロファイルは通常、Linux では `~/.config/mimizc`、Windows では `%LOCALAPPDATA%\Mimizc` に保存されます。移行前に辞書をバックアップしてください。
+
+### 候補表示の切り替え
+
+- X11 で標準パネルを使う場合は、IBus の起動前に `MOZC_IBUS_CANDIDATE_WINDOW=ibus` を設定します。Qt レンダラーが応答しない場合も IBus の表示に戻ります。
+- Wayland と Fcitx5 では各フレームワークのパネルを使います。GNOME・KDE Plasma や個別アプリでの表示は未検証です。
+- Windows で従来の描画を使う場合は、レンダラーの起動前に `MIMIZC_NATIVE_RENDERER=1` を設定します。縦書きや階層候補でも従来の描画を使う設計です。
+
 ## 開発
 
+- [開発手順・テスト・上流更新時の注意点](AGENTS.md)
 - [実装、ビルド、検証記録](docs/mimizc.md)
 - [開発計画](PLAN.md)
 - 上流調査時点の [構成](docs/architecture.md)・[リビジョンと配布条件](docs/upstream.md)・[ビルド資料](docs/build.md)

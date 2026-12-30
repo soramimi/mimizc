@@ -10,8 +10,8 @@
 | --- | --- |
 | ソース取得 | google/mozc と fcitx/mozc の固定コミットを取得。BUILD.bazel、CI、プロトコル、送受信コード、既存テスト定義を静的に照合した。 |
 | この Cloud の Linux 環境 | Debian 13 x86_64、GCC 14.2。下記の pkg-config は Qt 6.8.2、IBus 1.5.32、GLib/GObject 2.84.4 を検出。補助テストは終了コード 0 で `Qt 6.8.2 / X11 / IBus context / Qt commit 日本語 OK` を出力した。 |
-| Mozc 本体 | Bazelisk と Bazel は PATH 上にない。上記は Xvfb 上の Qt への入力イベントと IBus コンテキスト作成の確認。Mozc による変換、候補クリック、Bazel ビルド・テストは未実行。 |
-| Windows | Windows runner と実機での検証は未実施。MSI、署名、TSF 登録、32/64 bit アプリの挙動は未確認。 |
+| Mozc 本体 | Linux で無改造版の 3 ターゲット、変更版の 12 ターゲットに合格。Xvfb で変換と候補クリックを確認。 |
+| Windows | ローカルで Mimizc の x64 MSI を生成し、外観設定の単独テストに合格。Windows runner、署名、TSF 登録、32/64 bit アプリでの入力は未確認。 |
 
 この Cloud に用意した補助テストの再現方法。SDK はリポジトリ外にあり、上流 CI の必須条件には含めない。
 
@@ -23,7 +23,7 @@ bash /workspace/mimizc-sdk/check.sh
 
 ## 1. ソースとツールを固定する
 
-以下は **Phase 1 で実行する案**。空の作業場所に調査基準と同じソースを用意する。既存コピーを使う場合は SHA と作業ツリーの状態を確認する。上流の両 CI は submodules: false。
+以下は **無改造版の準備手順**。空の作業場所に調査基準と同じソースを用意する。既存コピーを使う場合は SHA と作業ツリーの状態を確認する。上流の両 CI は submodules: false。
 
 ```sh
 git clone --no-checkout https://github.com/google/mozc.git mozc
@@ -62,7 +62,7 @@ unzip -l bazel-bin/unix/mozc.zip
 ```powershell
 python build_tools/update_deps.py
 python build_tools/build_qt.py --release --target_arch=x64
-bazelisk build package --config release_build --platforms=//:windows-x86_64
+bazelisk --nowindows_enable_symlinks build package --config release_build --platforms=//:windows-x86_64 --noenable_runfiles --host_copt=/Ithird_party/llvm/lib/clang/23/include --copt=/Ithird_party/llvm/lib/clang/23/include
 Get-Item bazel-bin/win32/installer/Mozc64.msi
 ```
 
