@@ -21,7 +21,7 @@ Git、Windows 版 GNU Make、Python 3.12 以上、CMake、Bazelisk、.NET SDK、
 make -f Makefile-win
 ```
 
-初回は Qt のライセンスを確認してください。再実行時は既存の依存ファイルを再利用し、共通 UI の変更を反映します。シンボリックリンク作成権限がない場合の Bazel 設定も [Makefile-win](Makefile-win) に含まれます。別の作業ツリーで試す場合は `make -f Makefile-win MOZC_DIR=build/mozc-win` を使えます。
+初回は Qt のライセンスを確認してください。再実行時は既存の依存ファイルを再利用し、同じ Mozc リビジョン上でパッチと共通 UI の変更を反映します。シンボリックリンク作成権限がない場合の Bazel 設定も [Makefile-win](Makefile-win) に含まれます。固定リビジョンが変わった場合やローカル編集と競合した場合は、`make -f Makefile-win MOZC_DIR=build/mozc-win` のように新しい作業先を指定してください。
 
 既定の出力は `build/mozc/src/bazel-bin/win32/installer/Mozc64.msi` です。製品の表示名は **Mimizc** です。導入後は日本語キーボードの一覧で登録を確認します。削除時は別の IME に切り替え、Windows の「インストールされているアプリ」から Mimizc を選びます。
 

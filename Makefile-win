@@ -19,16 +19,10 @@ LLVM_INCLUDE := third_party/llvm/lib/clang/23/include
 BUILD_FLAGS := --config release_build --platforms=//:windows-x86_64 \
                --noenable_runfiles --host_copt=/I$(LLVM_INCLUDE) --copt=/I$(LLVM_INCLUDE)
 
-CHECK_REVISION = from tools.prepare import MOZC; import subprocess, sys; \
-    rev = subprocess.check_output(['git','-C','$(MOZC_DIR)','rev-parse','HEAD'], text=True); \
-    sys.exit(0 if rev.strip() == MOZC else 'Unexpected Mozc revision. Use a fresh MOZC_DIR.')
-
 .PHONY: package prepare deps qt sync
 
 prepare:
-	@if not exist "$(MOZC_DIR)" "$(PYTHON)" tools/prepare.py --dest "$(MOZC_DIR)"
-	@"$(PYTHON)" -c "$(CHECK_REVISION)"
-	@git -C "$(MOZC_DIR)" apply --reverse --check "$(abspath patches/mimizc.patch)"
+	@"$(PYTHON)" tools/prepare_win.py "$(MOZC_DIR)"
 
 # Avoid unpacking large archives again, including after a partial setup.
 DEPS_FLAGS = $(if $(wildcard $(SRC)/$(LLVM_INCLUDE)/emmintrin.h),--nollvm) \

@@ -25,7 +25,9 @@
 
 ## ビルドとテスト
 
-[README](README.md) の手順を基準にする。Windows は同じユーザーで依存ファイルの展開からビルドまで行う。`make -f Makefile-win` は prepare → deps → qt → sync → package の順で実行し、各段階をターゲットとして指定できる。sync は共通 UI の変更をコピーする。パッチや固定 SHA の変更後は新しい MOZC_DIR を指定する。
+**実装後の必須確認**　リポジトリ直下で `make -f Makefile-win` を実行し、ビルドが正常に終了して、今回の実装を含む `Mimizc64.msi` がリポジトリ直下に生成されたことを確認する。
+
+[README](README.md) の手順を基準にする。Windows は同じユーザーで依存ファイルの展開からビルドまで行う。`make -f Makefile-win` は prepare → deps → qt → sync → package の順で実行し、各段階をターゲットとして指定できる。prepare は同じ固定 SHA 上で適用済みパッチとの差分を反映し、sync は共通 UI の変更をコピーする。固定 SHA の変更時、競合時、パッチの新規適用試験では新しい MOZC_DIR を指定する。
 
 手動で Bazel を実行する場合、`--nowindows_enable_symlinks` は build の前、`--noenable_runfiles` は後に置く。SSE2 のリンクエラーでは LLVM の `lib/clang/23/include/emmintrin.h` の読み取り権限と Makefile-win のホスト・ターゲット両方の include 指定を確認する。
 
