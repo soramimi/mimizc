@@ -1,0 +1,594 @@
+diff --git a/src/unix/fcitx5/i18nwrapper.h b/src/unix/fcitx5/i18nwrapper.h
+index 9680f18..75ee83c 100644
+--- a/src/unix/fcitx5/i18nwrapper.h
++++ b/src/unix/fcitx5/i18nwrapper.h
+@@ -20,7 +20,7 @@
+ #ifndef UNIX_FCITX5_I18NWRAPPER_H_
+ #define UNIX_FCITX5_I18NWRAPPER_H_
+ 
+-#define FCITX_GETTEXT_DOMAIN "fcitx5-mozc"
++#define FCITX_GETTEXT_DOMAIN "fcitx5-mimizc"
+ 
+ #include <fcitx-utils/i18n.h>  // IWYU pragma: export
+ 
+diff --git a/src/unix/fcitx5/mozc-addon.conf b/src/unix/fcitx5/mozc-addon.conf
+index 88fbc11..5668bb4 100644
+--- a/src/unix/fcitx5/mozc-addon.conf
++++ b/src/unix/fcitx5/mozc-addon.conf
+@@ -1,7 +1,7 @@
+ [Addon]
+-Name=Mozc
++Name=Mimizc
+ Category=InputMethod
+-Library=fcitx5-mozc
++Library=fcitx5-mimizc
+ Type=SharedLibrary
+ OnDemand=True
+ Configurable=True
+diff --git a/src/unix/fcitx5/mozc.conf b/src/unix/fcitx5/mozc.conf
+index 40725d7..9293ce1 100644
+--- a/src/unix/fcitx5/mozc.conf
++++ b/src/unix/fcitx5/mozc.conf
+@@ -1,7 +1,7 @@
+ [InputMethod]
+-Name=Mozc
+-Icon=fcitx_mozc
++Name=Mimizc
++Icon=fcitx_mimizc
+ Label=あ
+ LangCode=ja
+-Addon=mozc
++Addon=mimizc
+ Configurable=True
+diff --git a/src/unix/fcitx5/mozc_engine.cc b/src/unix/fcitx5/mozc_engine.cc
+index 8bf1f44..50144e0 100644
+--- a/src/unix/fcitx5/mozc_engine.cc
++++ b/src/unix/fcitx5/mozc_engine.cc
+@@ -59,45 +59,45 @@ const struct CompositionModeInfo {
+   mozc::commands::CompositionMode mode;
+ } kPropCompositionModes[] = {
+     {
+-        "mozc-mode-direct",
+-        "fcitx_mozc_direct",
++        "mimizc-mode-direct",
++        "fcitx_mimizc_direct",
+         "A",
+         N_("Direct"),
+         mozc::commands::DIRECT,
+     },
+     {
+-        "mozc-mode-hiragana",
+-        "fcitx_mozc_hiragana",
++        "mimizc-mode-hiragana",
++        "fcitx_mimizc_hiragana",
+         "\xe3\x81\x82",  // Hiragana letter A in UTF-8.
+         N_("Hiragana"),
+         mozc::commands::HIRAGANA,
+     },
+     {
+-        "mozc-mode-katakana_full",
+-        "fcitx_mozc_katakana_full",
++        "mimizc-mode-katakana_full",
++        "fcitx_mimizc_katakana_full",
+         "\xe3\x82\xa2",  // Katakana letter A.
+         N_("Full Katakana"),
+         mozc::commands::FULL_KATAKANA,
+     },
+     {
+ 
+-        "mozc-mode-alpha_half",
+-        "fcitx_mozc_alpha_half",
++        "mimizc-mode-alpha_half",
++        "fcitx_mimizc_alpha_half",
+         "A",
+         N_("Half ASCII"),
+         mozc::commands::HALF_ASCII,
+     },
+     {
+ 
+-        "mozc-mode-alpha_full",
+-        "fcitx_mozc_alpha_full",
++        "mimizc-mode-alpha_full",
++        "fcitx_mimizc_alpha_full",
+         "\xef\xbc\xa1",  // Full width ASCII letter A.
+         N_("Full ASCII"),
+         mozc::commands::FULL_ASCII,
+     },
+     {
+-        "mozc-mode-katakana_half",
+-        "fcitx_mozc_katakana_half",
++        "mimizc-mode-katakana_half",
++        "fcitx_mimizc_katakana_half",
+         "\xef\xbd\xb1",  // Half width Katakana letter A.
+         N_("Half Katakana"),
+         mozc::commands::HALF_KATAKANA,
+@@ -131,7 +131,7 @@ static_assert(mozc::commands::NUM_OF_COMPOSITIONS == kNumCompositionModes,
+ 
+ Instance* Init(Instance* instance) {
+   int argc = 1;
+-  char argv0[] = "fcitx_mozc";
++  char argv0[] = "fcitx_mimizc";
+   char* _argv[] = {argv0};
+   char** argv = _argv;
+   mozc::InitMozc(argv[0], &argc, &argv);
+@@ -151,11 +151,11 @@ MozcEngine::MozcEngine(Instance* instance)
+     modeActions_.push_back(std::make_unique<MozcModeSubAction>(this, command));
+   }
+ 
+-  instance_->inputContextManager().registerProperty("mozcState", &factory_);
+-  instance_->userInterfaceManager().registerAction("mozc-tool", &toolAction_);
+-  toolAction_.setShortText(_("Mozc Settings"));
+-  toolAction_.setLongText(_("Mozc Settings"));
+-  toolAction_.setIcon("fcitx_mozc_tool");
++  instance_->inputContextManager().registerProperty("mimizcState", &factory_);
++  instance_->userInterfaceManager().registerAction("mimizc-tool", &toolAction_);
++  toolAction_.setShortText(_("Mimizc Settings"));
++  toolAction_.setLongText(_("Mimizc Settings"));
++  toolAction_.setIcon("fcitx_mimizc_tool");
+ 
+   int i = 0;
+   for (auto& modeAction : modeActions_) {
+@@ -166,7 +166,7 @@ MozcEngine::MozcEngine(Instance* instance)
+   }
+ 
+   separatorAction_.setSeparator(true);
+-  instance_->userInterfaceManager().registerAction("mozc-separator",
++  instance_->userInterfaceManager().registerAction("mimizc-separator",
+                                                    &separatorAction_);
+ 
+   SemanticVersion version;
+@@ -179,34 +179,34 @@ MozcEngine::MozcEngine(Instance* instance)
+     toolMenu_.addAction(&separatorAction_);
+   }
+ 
+-  instance_->userInterfaceManager().registerAction("mozc-tool-config",
++  instance_->userInterfaceManager().registerAction("mimizc-tool-config",
+                                                    &configToolAction_);
+   configToolAction_.setShortText(_("Configuration Tool"));
+-  configToolAction_.setIcon("fcitx_mozc_properties");
++  configToolAction_.setIcon("fcitx_mimizc_properties");
+   configToolAction_.connect<SimpleAction::Activated>([](InputContext*) {
+-    mozc::Process::SpawnMozcProcess("mozc_tool", "--mode=config_dialog");
++    mozc::Process::SpawnMozcProcess("mimizc_tool", "--mode=config_dialog");
+   });
+ 
+-  instance_->userInterfaceManager().registerAction("mozc-tool-dict",
++  instance_->userInterfaceManager().registerAction("mimizc-tool-dict",
+                                                    &dictionaryToolAction_);
+   dictionaryToolAction_.setShortText(_("Dictionary Tool"));
+-  dictionaryToolAction_.setIcon("fcitx_mozc_dictionary");
++  dictionaryToolAction_.setIcon("fcitx_mimizc_dictionary");
+   dictionaryToolAction_.connect<SimpleAction::Activated>([](InputContext*) {
+-    mozc::Process::SpawnMozcProcess("mozc_tool", "--mode=dictionary_tool");
++    mozc::Process::SpawnMozcProcess("mimizc_tool", "--mode=dictionary_tool");
+   });
+ 
+-  instance_->userInterfaceManager().registerAction("mozc-tool-add",
++  instance_->userInterfaceManager().registerAction("mimizc-tool-add",
+                                                    &addWordAction_);
+   addWordAction_.setShortText(_("Add Word"));
+   addWordAction_.connect<SimpleAction::Activated>([](InputContext*) {
+-    mozc::Process::SpawnMozcProcess("mozc_tool", "--mode=word_register_dialog");
++    mozc::Process::SpawnMozcProcess("mimizc_tool", "--mode=word_register_dialog");
+   });
+ 
+-  instance_->userInterfaceManager().registerAction("mozc-tool-about",
++  instance_->userInterfaceManager().registerAction("mimizc-tool-about",
+                                                    &aboutAction_);
+-  aboutAction_.setShortText(_("About Mozc"));
++  aboutAction_.setShortText(_("About Mimizc"));
+   aboutAction_.connect<SimpleAction::Activated>([](InputContext*) {
+-    mozc::Process::SpawnMozcProcess("mozc_tool", "--mode=about_dialog");
++    mozc::Process::SpawnMozcProcess("mimizc_tool", "--mode=about_dialog");
+   });
+ 
+   toolMenu_.addAction(&configToolAction_);
+@@ -230,12 +230,12 @@ MozcEngine::~MozcEngine() {}
+ 
+ void MozcEngine::setConfig(const RawConfig& config) {
+   config_.load(config, true);
+-  safeSaveAsIni(config_, "conf/mozc.conf");
++  safeSaveAsIni(config_, "conf/mimizc.conf");
+   ResetClientPool();
+ }
+ 
+ void MozcEngine::reloadConfig() {
+-  readAsIni(config_, "conf/mozc.conf");
++  readAsIni(config_, "conf/mimizc.conf");
+   ResetClientPool();
+ }
+ void MozcEngine::activate(const fcitx::InputMethodEntry& /*entry*/,
+diff --git a/src/unix/fcitx5/mozc_engine.h b/src/unix/fcitx5/mozc_engine.h
+index c931ba4..e7ac82e 100644
+--- a/src/unix/fcitx5/mozc_engine.h
++++ b/src/unix/fcitx5/mozc_engine.h
+@@ -73,7 +73,7 @@ FCITX_CONFIG_ENUM_NAME_WITH_I18N(CompositionMode, N_("Direct"), N_("Hiragana"),
+ 
+ FCITX_CONFIGURATION(
+     MozcEngineConfig, const std::string toolPath_ = mozc::FileUtil::JoinPath(
+-                          mozc::SystemUtil::GetServerDirectory(), "mozc_tool");
++                          mozc::SystemUtil::GetServerDirectory(), "mimizc_tool");
+     std::string toolCommand(const char* arg) {
+       return stringutils::concat(toolPath_, " ", arg);
+     }
+diff --git a/src/unix/fcitx5/mozc_engine_factory.cc b/src/unix/fcitx5/mozc_engine_factory.cc
+index 7b51b3d..716ede0 100644
+--- a/src/unix/fcitx5/mozc_engine_factory.cc
++++ b/src/unix/fcitx5/mozc_engine_factory.cc
+@@ -53,7 +53,7 @@ class MozcEngineFactory : public AddonFactory {
+     while (baseDirectory && numberOfSlash >= 0) {
+       auto path = stringutils::joinPath(baseDirectory.get(), "share/locale");
+       if (fs::isdir(path)) {
+-        registerDomain("fcitx5-mozc", path.data());
++        registerDomain("fcitx5-mimizc", path.data());
+       }
+       baseDirectory = cdUp(baseDirectory.get());
+       if (baseDirectory && std::string_view(baseDirectory.get()).empty()) {
+@@ -73,7 +73,7 @@ class MozcEngineFactory : public AddonFactory {
+ }  // namespace fcitx
+ 
+ #ifdef FCITX_ADDON_FACTORY_V2
+-FCITX_ADDON_FACTORY_V2(mozc, fcitx::MozcEngineFactory)
++FCITX_ADDON_FACTORY_V2(mimizc, fcitx::MozcEngineFactory)
+ #else
+ FCITX_ADDON_FACTORY(fcitx::MozcEngineFactory)
+ #endif
+diff --git a/src/unix/fcitx5/mozc_response_parser.cc b/src/unix/fcitx5/mozc_response_parser.cc
+index 566d1b0..5b5c289 100644
+--- a/src/unix/fcitx5/mozc_response_parser.cc
++++ b/src/unix/fcitx5/mozc_response_parser.cc
+@@ -380,7 +380,7 @@ bool MozcResponseParser::ParseResponse(const mozc::commands::Output& response,
+   if (response.has_mode()) {
+     mozc_state->SetCompositionMode(
+         response.mode(), !engine_->deactivating() &&
+-                             engine_->instance()->inputMethod(ic) == "mozc");
++                             engine_->instance()->inputMethod(ic) == "mimizc");
+   }
+ 
+   if (!response.consumed()) {
+diff --git a/src/unix/fcitx5/po/ca.po b/src/unix/fcitx5/po/ca.po
+index d26bd40..5d649f1 100644
+--- a/src/unix/fcitx5/po/ca.po
++++ b/src/unix/fcitx5/po/ca.po
+@@ -20,7 +20,7 @@ msgstr ""
+ "Plural-Forms: nplurals=2; plural=(n != 1);\n"
+ 
+ #: mozc_engine.h:94 mozc_engine.cc:198
+-msgid "About Mozc"
++msgid "About Mimizc"
+ msgstr ""
+ 
+ #: mozc_engine.h:92 mozc_engine.cc:191
+@@ -100,7 +100,7 @@ msgid "Japanese input method based on Mozc"
+ msgstr ""
+ 
+ #: mozc_engine.cc:147 mozc_engine.cc:148
+-msgid "Mozc Settings"
++msgid "Mimizc Settings"
+ msgstr ""
+ 
+ #: org.fcitx.Fcitx5.Addon.Mozc.metainfo.xml.in:7
+diff --git a/src/unix/fcitx5/po/da.po b/src/unix/fcitx5/po/da.po
+index 2ed5dc2..709e538 100644
+--- a/src/unix/fcitx5/po/da.po
++++ b/src/unix/fcitx5/po/da.po
+@@ -20,8 +20,8 @@ msgstr ""
+ "Plural-Forms: nplurals=2; plural=(n != 1);\n"
+ 
+ #: mozc_engine.h:94 mozc_engine.cc:198
+-msgid "About Mozc"
+-msgstr "Om Mozc"
++msgid "About Mimizc"
++msgstr "Om Mimizc"
+ 
+ #: mozc_engine.h:92 mozc_engine.cc:191
+ msgid "Add Word"
+@@ -100,7 +100,7 @@ msgid "Japanese input method based on Mozc"
+ msgstr "Japansk-inputmetode baseret på Mozc"
+ 
+ #: mozc_engine.cc:147 mozc_engine.cc:148
+-msgid "Mozc Settings"
++msgid "Mimizc Settings"
+ msgstr ""
+ 
+ #: org.fcitx.Fcitx5.Addon.Mozc.metainfo.xml.in:7
+diff --git a/src/unix/fcitx5/po/de.po b/src/unix/fcitx5/po/de.po
+index 059c7a6..7901eec 100644
+--- a/src/unix/fcitx5/po/de.po
++++ b/src/unix/fcitx5/po/de.po
+@@ -21,7 +21,7 @@ msgstr ""
+ "Plural-Forms: nplurals=2; plural=(n != 1);\n"
+ 
+ #: mozc_engine.h:94 mozc_engine.cc:198
+-msgid "About Mozc"
++msgid "About Mimizc"
+ msgstr ""
+ 
+ #: mozc_engine.h:92 mozc_engine.cc:191
+@@ -101,7 +101,7 @@ msgid "Japanese input method based on Mozc"
+ msgstr ""
+ 
+ #: mozc_engine.cc:147 mozc_engine.cc:148
+-msgid "Mozc Settings"
++msgid "Mimizc Settings"
+ msgstr ""
+ 
+ #: org.fcitx.Fcitx5.Addon.Mozc.metainfo.xml.in:7
+diff --git a/src/unix/fcitx5/po/fr.po b/src/unix/fcitx5/po/fr.po
+index 4b3ab5e..38badf5 100644
+--- a/src/unix/fcitx5/po/fr.po
++++ b/src/unix/fcitx5/po/fr.po
+@@ -21,8 +21,8 @@ msgstr ""
+ "1000000 == 0 ? 1 : 2;\n"
+ 
+ #: mozc_engine.h:106 mozc_engine.cc:207
+-msgid "About Mozc"
+-msgstr "À propos de Mozc"
++msgid "About Mimizc"
++msgstr "À propos de Mimizc"
+ 
+ #: mozc_engine.h:104 mozc_engine.cc:200
+ msgid "Add Word"
+@@ -101,8 +101,8 @@ msgid "Japanese input method based on Mozc"
+ msgstr "Méthode de saisie du japonais basée sur Mozc"
+ 
+ #: mozc_engine.cc:156 mozc_engine.cc:157
+-msgid "Mozc Settings"
+-msgstr "Réglages Mozc"
++msgid "Mimizc Settings"
++msgstr "Réglages Mimizc"
+ 
+ #: org.fcitx.Fcitx5.Addon.Mozc.metainfo.xml.in:7
+ msgid "Mozc for Fcitx 5"
+diff --git a/src/unix/fcitx5/po/he.po b/src/unix/fcitx5/po/he.po
+index a81ecb2..ebaff2e 100644
+--- a/src/unix/fcitx5/po/he.po
++++ b/src/unix/fcitx5/po/he.po
+@@ -22,8 +22,8 @@ msgstr ""
+ "1 == 0) ? 1: 2;\n"
+ 
+ #: mozc_engine.h:94 mozc_engine.cc:198
+-msgid "About Mozc"
+-msgstr "על אודות Mozc"
++msgid "About Mimizc"
++msgstr "על אודות Mimizc"
+ 
+ #: mozc_engine.h:92 mozc_engine.cc:191
+ msgid "Add Word"
+@@ -102,7 +102,7 @@ msgid "Japanese input method based on Mozc"
+ msgstr ""
+ 
+ #: mozc_engine.cc:147 mozc_engine.cc:148
+-msgid "Mozc Settings"
++msgid "Mimizc Settings"
+ msgstr ""
+ 
+ #: org.fcitx.Fcitx5.Addon.Mozc.metainfo.xml.in:7
+diff --git a/src/unix/fcitx5/po/ja.po b/src/unix/fcitx5/po/ja.po
+index f1ae1b8..857166e 100644
+--- a/src/unix/fcitx5/po/ja.po
++++ b/src/unix/fcitx5/po/ja.po
+@@ -21,8 +21,8 @@ msgstr ""
+ "Plural-Forms: nplurals=1; plural=0;\n"
+ 
+ #: mozc_engine.h:94 mozc_engine.cc:198
+-msgid "About Mozc"
+-msgstr "Mozc について"
++msgid "About Mimizc"
++msgstr "Mimizc について"
+ 
+ #: mozc_engine.h:92 mozc_engine.cc:191
+ msgid "Add Word"
+@@ -101,8 +101,8 @@ msgid "Japanese input method based on Mozc"
+ msgstr "Mozc をベースとした日本語入力メソッド"
+ 
+ #: mozc_engine.cc:147 mozc_engine.cc:148
+-msgid "Mozc Settings"
+-msgstr "Mozc の設定"
++msgid "Mimizc Settings"
++msgstr "Mimizc の設定"
+ 
+ #: org.fcitx.Fcitx5.Addon.Mozc.metainfo.xml.in:7
+ msgid "Mozc for Fcitx 5"
+diff --git a/src/unix/fcitx5/po/ka.po b/src/unix/fcitx5/po/ka.po
+index 85e6b15..31730ff 100644
+--- a/src/unix/fcitx5/po/ka.po
++++ b/src/unix/fcitx5/po/ka.po
+@@ -114,8 +114,8 @@ msgid "Add Word"
+ msgstr "სიტყვის დამატება"
+ 
+ #: mozc_engine.h:106 mozc_engine.cc:207
+-msgid "About Mozc"
+-msgstr "Mozc-ის შესახებ"
++msgid "About Mimizc"
++msgstr "Mimizc-ის შესახებ"
+ 
+ #. We don't have a good library option for this, just do the simple
+ #. replace. absl's runtime parsed format string is too copmlex.
+@@ -125,8 +125,8 @@ msgid "Press %s to show usages."
+ msgstr "გამოყენების საჩვენებლად დააწექით %s."
+ 
+ #: mozc_engine.cc:156 mozc_engine.cc:157
+-msgid "Mozc Settings"
+-msgstr "Mozc-ის მორგება"
++msgid "Mimizc Settings"
++msgstr "Mimizc-ის მორგება"
+ 
+ #: mozc_state.cc:460
+ msgid "Press Escape to go back"
+diff --git a/src/unix/fcitx5/po/ko.po b/src/unix/fcitx5/po/ko.po
+index 246dbc5..dd024d1 100644
+--- a/src/unix/fcitx5/po/ko.po
++++ b/src/unix/fcitx5/po/ko.po
+@@ -22,8 +22,8 @@ msgstr ""
+ "Plural-Forms: nplurals=1; plural=0;\n"
+ 
+ #: mozc_engine.h:94 mozc_engine.cc:198
+-msgid "About Mozc"
+-msgstr "Mozc 정보"
++msgid "About Mimizc"
++msgstr "Mimizc 정보"
+ 
+ #: mozc_engine.h:92 mozc_engine.cc:191
+ msgid "Add Word"
+@@ -102,8 +102,8 @@ msgid "Japanese input method based on Mozc"
+ msgstr "Mozc 기반 일본어 입력기"
+ 
+ #: mozc_engine.cc:147 mozc_engine.cc:148
+-msgid "Mozc Settings"
+-msgstr "Mozc 설정"
++msgid "Mimizc Settings"
++msgstr "Mimizc 설정"
+ 
+ #: org.fcitx.Fcitx5.Addon.Mozc.metainfo.xml.in:7
+ msgid "Mozc for Fcitx 5"
+diff --git a/src/unix/fcitx5/po/ru.po b/src/unix/fcitx5/po/ru.po
+index c94566f..97041ce 100644
+--- a/src/unix/fcitx5/po/ru.po
++++ b/src/unix/fcitx5/po/ru.po
+@@ -23,8 +23,8 @@ msgstr ""
+ "(n%100>=11 && n%100<=14)? 2 : 3);\n"
+ 
+ #: mozc_engine.h:107 mozc_engine.cc:209
+-msgid "About Mozc"
+-msgstr "О Mozc"
++msgid "About Mimizc"
++msgstr "О Mimizc"
+ 
+ #: mozc_engine.h:105 mozc_engine.cc:202
+ msgid "Add Word"
+@@ -104,8 +104,8 @@ msgid "Japanese input method based on Mozc"
+ msgstr "Японский метод ввода на основе Mozc"
+ 
+ #: mozc_engine.cc:158 mozc_engine.cc:159
+-msgid "Mozc Settings"
+-msgstr "Настройки Mozc"
++msgid "Mimizc Settings"
++msgstr "Настройки Mimizc"
+ 
+ #: org.fcitx.Fcitx5.Addon.Mozc.metainfo.xml.in:7
+ msgid "Mozc for Fcitx 5"
+diff --git a/src/unix/fcitx5/po/sv.po b/src/unix/fcitx5/po/sv.po
+index f92759d..9a36fd2 100644
+--- a/src/unix/fcitx5/po/sv.po
++++ b/src/unix/fcitx5/po/sv.po
+@@ -113,8 +113,8 @@ msgid "Add Word"
+ msgstr "Lägg till ord"
+ 
+ #: mozc_engine.h:106 mozc_engine.cc:207
+-msgid "About Mozc"
+-msgstr "Om Mozc"
++msgid "About Mimizc"
++msgstr "Om Mimizc"
+ 
+ #. We don't have a good library option for this, just do the simple
+ #. replace. absl's runtime parsed format string is too copmlex.
+@@ -124,8 +124,8 @@ msgid "Press %s to show usages."
+ msgstr "Tryck på %s för att visa användningsinformation."
+ 
+ #: mozc_engine.cc:156 mozc_engine.cc:157
+-msgid "Mozc Settings"
+-msgstr "Mozc-inställningar"
++msgid "Mimizc Settings"
++msgstr "Mimizc-inställningar"
+ 
+ #: mozc_state.cc:460
+ msgid "Press Escape to go back"
+diff --git a/src/unix/fcitx5/po/tr.po b/src/unix/fcitx5/po/tr.po
+index 177df5d..430e6b1 100644
+--- a/src/unix/fcitx5/po/tr.po
++++ b/src/unix/fcitx5/po/tr.po
+@@ -21,8 +21,8 @@ msgstr ""
+ "Plural-Forms: nplurals=2; plural=(n > 1);\n"
+ 
+ #: mozc_engine.h:106 mozc_engine.cc:207
+-msgid "About Mozc"
+-msgstr "Mozc Hakkında"
++msgid "About Mimizc"
++msgstr "Mimizc Hakkında"
+ 
+ #: mozc_engine.h:104 mozc_engine.cc:200
+ msgid "Add Word"
+@@ -101,7 +101,7 @@ msgid "Japanese input method based on Mozc"
+ msgstr ""
+ 
+ #: mozc_engine.cc:156 mozc_engine.cc:157
+-msgid "Mozc Settings"
++msgid "Mimizc Settings"
+ msgstr ""
+ 
+ #: org.fcitx.Fcitx5.Addon.Mozc.metainfo.xml.in:7
+diff --git a/src/unix/fcitx5/po/vi.po b/src/unix/fcitx5/po/vi.po
+index 606f9b9..30fcbbc 100644
+--- a/src/unix/fcitx5/po/vi.po
++++ b/src/unix/fcitx5/po/vi.po
+@@ -112,7 +112,7 @@ msgid "Add Word"
+ msgstr ""
+ 
+ #: mozc_engine.h:106 mozc_engine.cc:207
+-msgid "About Mozc"
++msgid "About Mimizc"
+ msgstr ""
+ 
+ #. We don't have a good library option for this, just do the simple
+@@ -123,7 +123,7 @@ msgid "Press %s to show usages."
+ msgstr ""
+ 
+ #: mozc_engine.cc:156 mozc_engine.cc:157
+-msgid "Mozc Settings"
++msgid "Mimizc Settings"
+ msgstr ""
+ 
+ #: mozc_state.cc:460
+diff --git a/src/unix/fcitx5/po/zh_CN.po b/src/unix/fcitx5/po/zh_CN.po
+index 9c5bcab..e23b097 100644
+--- a/src/unix/fcitx5/po/zh_CN.po
++++ b/src/unix/fcitx5/po/zh_CN.po
+@@ -21,8 +21,8 @@ msgstr ""
+ "Plural-Forms: nplurals=1; plural=0;\n"
+ 
+ #: mozc_engine.h:94 mozc_engine.cc:198
+-msgid "About Mozc"
+-msgstr "关于 Mozc"
++msgid "About Mimizc"
++msgstr "关于 Mimizc"
+ 
+ #: mozc_engine.h:92 mozc_engine.cc:191
+ msgid "Add Word"
+@@ -101,8 +101,8 @@ msgid "Japanese input method based on Mozc"
+ msgstr "基于 Mozc 的日语输入法"
+ 
+ #: mozc_engine.cc:147 mozc_engine.cc:148
+-msgid "Mozc Settings"
+-msgstr "Mozc 设置"
++msgid "Mimizc Settings"
++msgstr "Mimizc 设置"
+ 
+ #: org.fcitx.Fcitx5.Addon.Mozc.metainfo.xml.in:7
+ msgid "Mozc for Fcitx 5"
+diff --git a/src/unix/fcitx5/po/zh_TW.po b/src/unix/fcitx5/po/zh_TW.po
+index a6d0845..c36248a 100644
+--- a/src/unix/fcitx5/po/zh_TW.po
++++ b/src/unix/fcitx5/po/zh_TW.po
+@@ -25,8 +25,8 @@ msgstr ""
+ "Plural-Forms: nplurals=1; plural=0;\n"
+ 
+ #: mozc_engine.h:107 mozc_engine.cc:209
+-msgid "About Mozc"
+-msgstr "關於 Mozc"
++msgid "About Mimizc"
++msgstr "關於 Mimizc"
+ 
+ #: mozc_engine.h:105 mozc_engine.cc:202
+ msgid "Add Word"
+@@ -105,8 +105,8 @@ msgid "Japanese input method based on Mozc"
+ msgstr "基於 Mozc 的日語輸入法"
+ 
+ #: mozc_engine.cc:158 mozc_engine.cc:159
+-msgid "Mozc Settings"
+-msgstr "Mozc 設定"
++msgid "Mimizc Settings"
++msgstr "Mimizc 設定"
+ 
+ #: org.fcitx.Fcitx5.Addon.Mozc.metainfo.xml.in:7
+ msgid "Mozc for Fcitx 5"

@@ -1,0 +1,30 @@
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("//bazel:qt.bzl", "mozc_cc_qt_library")
+
+package(default_visibility = ["//:__subpackages__"])
+
+mozc_cc_qt_library(
+    name = "appearance",
+    hdrs = ["appearance.h"],
+)
+
+mozc_cc_qt_library(
+    name = "popup",
+    hdrs = ["page.h", "popup.h"],
+    deps = [
+        ":appearance",
+        "//protocol:commands_cc_proto",
+        "//protocol:candidate_window_cc_proto",
+    ],
+)
+
+cc_library(
+    name = "packet",
+    hdrs = ["packet.h"],
+)
+
+cc_library(
+    name = "channel",
+    hdrs = ["channel.h"],
+    deps = [":packet", "@ibus//:ibus"],
+)

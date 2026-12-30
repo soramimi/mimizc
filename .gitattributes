@@ -1,0 +1,4 @@
+# Preserve upstream diff context and executable scripts on Windows checkouts.
+patches/*.patch text eol=lf whitespace=-blank-at-eol
+tests/*.sh text eol=lf
+src/mimizc/* text eol=lf
