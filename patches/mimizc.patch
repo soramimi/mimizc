@@ -1,0 +1,1597 @@
+diff --git a/src/base/const.h b/src/base/const.h
+index 30a5013..d777eb9 100644
+--- a/src/base/const.h
++++ b/src/base/const.h
+@@ -35,8 +35,8 @@ namespace mozc {
+ inline constexpr char kProductNameInEnglish[] = "Google Japanese Input";
+ #define kProductPrefix "GoogleJapaneseInput"
+ #else  // GOOGLE_JAPANESE_INPUT_BUILD
+-inline constexpr char kProductNameInEnglish[] = "Mozc";
+-#define kProductPrefix "Mozc"
++inline constexpr char kProductNameInEnglish[] = "Mimizc";
++#define kProductPrefix "Mimizc"
+ #endif  // GOOGLE_JAPANESE_INPUT_BUILD
+ 
+ inline constexpr char kVersionRewriterVersionPrefix[] = kProductPrefix "-";
+@@ -98,35 +98,35 @@ inline constexpr wchar_t kMozcRegKey[] =
+ inline constexpr wchar_t kElevatedProcessDisabledKey[] =
+     L"Software\\Policies\\Google\\Google Japanese Input\\Preferences";
+ #else   // !GOOGLE_JAPANESE_INPUT_BUILD
+-inline constexpr char kCompanyNameInEnglish[] = "Mozc Project";
++inline constexpr char kCompanyNameInEnglish[] = "Mimizc Project";
+ // Use Local prefix so that modules running under AppContainer can access.
+-inline constexpr char kEventPathPrefix[] = "Local\\Mozc.event.";
+-inline constexpr char kMutexPathPrefix[] = "Local\\Mozc.mutex.";
+-inline constexpr char kMozcServerName[] = "mozc_server.exe";
+-inline constexpr char kIMEFile[] = "mozc_ja.ime";
+-inline constexpr char kMozcTIP32[] = "mozc_tip32.dll";
+-inline constexpr char kMozcTIP64[] = "mozc_tip64.dll";
+-inline constexpr char kMozcTIP64X[] = "mozc_tip64x.dll";
+-inline constexpr char kMozcBroker[] = "mozc_broker.exe";
+-inline constexpr char kMozcTool[] = "mozc_tool.exe";
+-inline constexpr char kMozcRenderer[] = "mozc_renderer.exe";
+-inline constexpr char kMozcCacheServiceExeName[] = "mozc_cache_service.exe";
+-inline constexpr wchar_t kMozcCacheServiceName[] = L"MozcCacheService";
++inline constexpr char kEventPathPrefix[] = "Local\\Mimizc.event.";
++inline constexpr char kMutexPathPrefix[] = "Local\\Mimizc.mutex.";
++inline constexpr char kMozcServerName[] = "mimizc_server.exe";
++inline constexpr char kIMEFile[] = "mimizc_ja.ime";
++inline constexpr char kMozcTIP32[] = "mimizc_tip32.dll";
++inline constexpr char kMozcTIP64[] = "mimizc_tip64.dll";
++inline constexpr char kMozcTIP64X[] = "mimizc_tip64x.dll";
++inline constexpr char kMozcBroker[] = "mimizc_broker.exe";
++inline constexpr char kMozcTool[] = "mimizc_tool.exe";
++inline constexpr char kMozcRenderer[] = "mimizc_renderer.exe";
++inline constexpr char kMozcCacheServiceExeName[] = "mimizc_cache_service.exe";
++inline constexpr wchar_t kMozcCacheServiceName[] = L"MimizcCacheService";
+ inline constexpr wchar_t kMessageReceiverMessageName[] =
+-    L"mozc.renderer.message";
+-inline constexpr wchar_t kMessageReceiverClassName[] = L"mozc.renderer.window";
+-inline constexpr wchar_t kCandidateWindowClassName[] = L"MozcCandidateWindow";
++    L"mimizc.renderer.message";
++inline constexpr wchar_t kMessageReceiverClassName[] = L"mimizc.renderer.window";
++inline constexpr wchar_t kCandidateWindowClassName[] = L"MimizcCandidateWindow";
+ inline constexpr wchar_t kCompositionWindowClassName[] =
+-    L"MozcCompositionWindow";
+-inline constexpr wchar_t kIndicatorWindowClassName[] = L"MozcIndicatorWindow";
+-inline constexpr wchar_t kInfolistWindowClassName[] = L"MozcInfolistWindow";
+-inline constexpr wchar_t kIMEUIWndClassName[] = L"MozcUIWindow";
+-inline constexpr char kIPCPrefix[] = "\\\\.\\pipe\\mozc.";
+-inline constexpr wchar_t kCandidateUIDescription[] = L"MozcCandidateUI";
+-inline constexpr wchar_t kConfigurationDisplayname[] = L"Mozc Configuration";
+-inline constexpr wchar_t kMozcRegKey[] = L"Software\\Mozc Project\\Mozc";
++    L"MimizcCompositionWindow";
++inline constexpr wchar_t kIndicatorWindowClassName[] = L"MimizcIndicatorWindow";
++inline constexpr wchar_t kInfolistWindowClassName[] = L"MimizcInfolistWindow";
++inline constexpr wchar_t kIMEUIWndClassName[] = L"MimizcUIWindow";
++inline constexpr char kIPCPrefix[] = "\\\\.\\pipe\\mimizc.";
++inline constexpr wchar_t kCandidateUIDescription[] = L"MimizcCandidateUI";
++inline constexpr wchar_t kConfigurationDisplayname[] = L"Mimizc Configuration";
++inline constexpr wchar_t kMozcRegKey[] = L"Software\\Mimizc Project\\Mimizc";
+ inline constexpr wchar_t kElevatedProcessDisabledKey[] =
+-    L"Software\\Policies\\Mozc Project\\Mozc\\Preferences";
++    L"Software\\Policies\\Mimizc Project\\Mimizc\\Preferences";
+ #endif  // GOOGLE_JAPANESE_INPUT_BUILD
+ #elif defined(__APPLE__)
+ inline constexpr char kMozcServerName[] = kProductPrefix "Converter.app";
+@@ -135,13 +135,13 @@ inline constexpr char kMozcTool[] = kProductPrefix "Tool.app";
+ #ifdef GOOGLE_JAPANESE_INPUT_BUILD
+ inline constexpr char kEventPathPrefix[] = "GoogleJapaneseInput.event.";
+ #else   // GOOGLE_JAPANESE_INPUT_BUILD
+-inline constexpr char kEventPathPrefix[] = "Mozc.event.";
++inline constexpr char kEventPathPrefix[] = "Mimizc.event.";
+ #endif  // GOOGLE_JAPANESE_INPUT_BUILD
+ #else   // __linux__ including __ANDROID__
+-inline constexpr char kMozcServerName[] = "mozc_server";
+-inline constexpr char kMozcRenderer[] = "mozc_renderer";
+-inline constexpr char kEventPathPrefix[] = "mozc.event.";
+-inline constexpr char kMozcTool[] = "mozc_tool";
++inline constexpr char kMozcServerName[] = "mimizc_server";
++inline constexpr char kMozcRenderer[] = "mimizc_renderer";
++inline constexpr char kEventPathPrefix[] = "mimizc.event.";
++inline constexpr char kMozcTool[] = "mimizc_tool";
+ #endif  // _WIN32, __APPLE__, or else
+ 
+ inline constexpr char kWordRegisterEnvironmentName[] =
+diff --git a/src/base/system_util.cc b/src/base/system_util.cc
+index 5b0ba25..0923cfe 100644
+--- a/src/base/system_util.cc
++++ b/src/base/system_util.cc
+@@ -90,13 +90,13 @@ namespace {
+ #if defined(MOZC_SERVER_DIR)
+ constexpr absl::string_view kMozcServerDir = MOZC_SERVER_DIR;
+ #else  // MOZC_SERVER_DIR
+-constexpr absl::string_view kMozcServerDir = "/usr/lib/mozc";
++constexpr absl::string_view kMozcServerDir = "/usr/lib/mimizc";
+ #endif  // MOZC_SERVER_DIR
+ 
+ #if defined(MOZC_DOCUMENT_DIR)
+ constexpr absl::string_view kMozcDocumentDir = MOZC_DOCUMENT_DIR;
+ #else  // MOZC_DOCUMENT_DIR
+-constexpr absl::string_view kMozcDocumentDir = "/usr/lib/mozc/documents";
++constexpr absl::string_view kMozcDocumentDir = "/usr/lib/mimizc/documents";
+ #endif  // MOZC_DOCUMENT_DIR
+ 
+ class ProgramInvocationNameHolder final {
+@@ -222,16 +222,16 @@ std::string UserProfileDirectoryImpl::GetUserProfileDirectory() const {
+     ::mkdir(dir.c_str(), 0755);
+     return FileUtil::JoinPath(dir, "JapaneseInput");
+ #else   //  GOOGLE_JAPANESE_INPUT_BUILD
+-    return FileUtil::JoinPath(dir, "Mozc");
++    return FileUtil::JoinPath(dir, "Mimizc");
+ #endif  //  GOOGLE_JAPANESE_INPUT_BUILD
+ 
+ #elif defined(__linux__)
+-    // 1. If "$HOME/.mozc" already exists,
+-    //    use "$HOME/.mozc" for backward compatibility.
++    // 1. If "$HOME/.mimizc" already exists,
++    //    use "$HOME/.mimizc" for backward compatibility.
+     // 2. If $XDG_CONFIG_HOME is defined
+-    //    use "$XDG_CONFIG_HOME/mozc".
++    //    use "$XDG_CONFIG_HOME/mimizc".
+     // 3. Otherwise
+-    //    use "$HOME/.config/mozc" as the default value of $XDG_CONFIG_HOME
++    //    use "$HOME/.config/mimizc" as the default value of $XDG_CONFIG_HOME
+     // https://specifications.freedesktop.org/basedir-spec/basedir-spec-latest.html
+     const std::string home = Environ::GetEnv("HOME");
+     if (home.empty()) {
+@@ -242,19 +242,19 @@ std::string UserProfileDirectoryImpl::GetUserProfileDirectory() const {
+           << "Can't get passwd entry for uid " << uid << ".";
+       CHECK_LT(0, strlen(pw.pw_dir))
+           << "Home directory for uid " << uid << " is not set.";
+-      return FileUtil::JoinPath(pw.pw_dir, ".mozc");
++      return FileUtil::JoinPath(pw.pw_dir, ".mimizc");
+     }
+ 
+-    std::string old_dir = FileUtil::JoinPath(home, ".mozc");
++    std::string old_dir = FileUtil::JoinPath(home, ".mimizc");
+     if (FileUtil::DirectoryExists(old_dir).ok()) {
+       return old_dir;
+     }
+ 
+     const std::string xdg_config_home = Environ::GetEnv("XDG_CONFIG_HOME");
+     if (!xdg_config_home.empty()) {
+-      return FileUtil::JoinPath(xdg_config_home, "mozc");
++      return FileUtil::JoinPath(xdg_config_home, "mimizc");
+     }
+-    return FileUtil::JoinPath(home, ".config/mozc");
++    return FileUtil::JoinPath(home, ".config/mimizc");
+ 
+ #else  // Supported platforms
+     LOG(ERROR) << "Undefined target platform.";
+@@ -298,12 +298,12 @@ constexpr wchar_t kMozcTipClsid[] =
+ #ifdef GOOGLE_JAPANESE_INPUT_BUILD
+     L"{D5A86FD5-5308-47EA-AD16-9C4EB160EC3C}"
+ #else   // GOOGLE_JAPANESE_INPUT_BUILD
+-    L"{10A67BC8-22FA-4A59-90DC-2546652C56BF}"
++    L"{DA5EF8E1-22FA-4A59-90DC-2546652C56BF}"
+ #endif  // GOOGLE_JAPANESE_INPUT_BUILD
+     L"\\InprocServer32";
+ 
+ std::string GetMozcInstallDirFromRegistry() {
+-  // TSF requires the path of "mozc_tip64.dll" to be registered in the registry,
++  // TSF requires the path of "mimizc_tip64.dll" to be registered in the registry,
+   // which tells us Mozc's installation directory.
+   HKEY key = nullptr;
+   LSTATUS result = ::RegOpenKeyExW(HKEY_LOCAL_MACHINE, kMozcTipClsid, 0,
+@@ -329,6 +329,11 @@ std::string GetMozcInstallDirFromRegistry() {
+ 
+ std::string SystemUtil::GetServerDirectory() {
+   if constexpr (!port::IsWindows() && !port::IsAppleBase()) {
++#if defined(__linux__) && !defined(NDEBUG)
++    // Debug-only staged testing without writing to /usr/lib.
++    const std::string test_dir = Environ::GetEnv("MIMIZC_TEST_BINDIR");
++    if (!test_dir.empty() && test_dir.front() == '/') return test_dir;
++#endif
+     return std::string(kMozcServerDir);
+   }
+ 
+diff --git a/src/config.bzl b/src/config.bzl
+index 3158901..a1cbeff 100644
+--- a/src/config.bzl
++++ b/src/config.bzl
+@@ -38,13 +38,13 @@ BRANDING = "Mozc"
+ BAZEL_TOOLS_PREFIX = "@bazel_tools"
+ 
+ LINUX_MOZC_BROWSER_COMMAND = "/usr/bin/xdg-open"
+-LINUX_MOZC_ICONS_DIR = "/usr/share/icons/mozc"
+-LINUX_MOZC_SERVER_DIR = "/usr/lib/mozc"
++LINUX_MOZC_ICONS_DIR = "/usr/share/icons/mimizc"
++LINUX_MOZC_SERVER_DIR = "/usr/lib/mimizc"
+ LINUX_MOZC_DOCUMENT_DIR = LINUX_MOZC_SERVER_DIR + "/documents"
+ IBUS_COMPONENT_DIR = "/usr/share/ibus/component"
+-IBUS_MOZC_INSTALL_DIR = "/usr/share/ibus-mozc"
++IBUS_MOZC_INSTALL_DIR = "/usr/share/ibus-mimizc"
+ IBUS_MOZC_ICON_PATH = IBUS_MOZC_INSTALL_DIR + "/product_icon.png"
+-IBUS_MOZC_PATH = "/usr/lib/ibus-mozc/ibus-engine-mozc"
++IBUS_MOZC_PATH = "/usr/lib/ibus-mimizc/ibus-engine-mimizc"
+ EMACS_MOZC_CLIENT_DIR = "/usr/share/emacs/site-lisp/emacs-mozc"
+ EMACS_MOZC_HELPER_DIR = "/usr/bin"
+ 
+diff --git a/src/gui/base/util.cc b/src/gui/base/util.cc
+index c44fed8..b4054d7 100644
+--- a/src/gui/base/util.cc
++++ b/src/gui/base/util.cc
+@@ -125,7 +125,7 @@ QString GuiUtil::ProductName() {
+ #ifdef GOOGLE_JAPANESE_INPUT_BUILD
+   const QString name = QObject::tr("Google Japanese Input");
+ #else   // GOOGLE_JAPANESE_INPUT_BUILD
+-  const QString name = QObject::tr("Mozc");
++  const QString name = QObject::tr("Mimizc");
+ #endif  // GOOGLE_JAPANESE_INPUT_BUILD
+   return name;
+ }
+diff --git a/src/gui/config_dialog/BUILD.bazel b/src/gui/config_dialog/BUILD.bazel
+index edbf25d..26d40a6 100644
+--- a/src/gui/config_dialog/BUILD.bazel
++++ b/src/gui/config_dialog/BUILD.bazel
+@@ -197,6 +197,7 @@ mozc_cc_qt_library(
+         ":uic_keybinding_editor",
+     ],
+     deps = [
++        "//mimizc:appearance",
+         ":combobox_delegate",
+         "//base:config_file_stream",
+         "//base:file_stream",
+diff --git a/src/gui/config_dialog/config_dialog.cc b/src/gui/config_dialog/config_dialog.cc
+index 10f7ae9..d46778d 100644
+--- a/src/gui/config_dialog/config_dialog.cc
++++ b/src/gui/config_dialog/config_dialog.cc
+@@ -28,6 +28,7 @@
+ // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ 
+ // Qt component of configure dialog for Mozc
++#include "mimizc/appearance.h"
+ #include "gui/config_dialog/config_dialog.h"
+ 
+ #include <QMessageBox>
+@@ -304,6 +305,8 @@ ConfigDialog::ConfigDialog()
+ 
+   GuiUtil::ReplaceWidgetLabels(this);
+ 
++  auto* appearance = new mimizc::AppearanceTab([this] { EnableApplyButton(); });
++  configDialogTabWidget->addTab(appearance, tr("Mimizc 外観"));
+   Reload();
+ 
+ #ifdef _WIN32
+@@ -399,6 +402,13 @@ bool ConfigDialog::Update() {
+ 
+   if (!SetConfig(config)) {
+     QMessageBox::critical(this, windowTitle(), tr("Failed to update config"));
++    return false;
++  }
++  auto* appearance = static_cast<mimizc::AppearanceTab*>(
++      configDialogTabWidget->findChild<QWidget*>("mimizcAppearance"));
++  if (!appearance || !appearance->Save()) {
++    QMessageBox::critical(this, windowTitle(), tr("外観設定を保存できませんでした。"));
++    return false;
+   }
+ 
+ #ifdef _WIN32
+diff --git a/src/ipc/ipc_path_manager.cc b/src/ipc/ipc_path_manager.cc
+index 0477ccd..dc8cac1 100644
+--- a/src/ipc/ipc_path_manager.cc
++++ b/src/ipc/ipc_path_manager.cc
+@@ -267,8 +267,8 @@ bool IPCPathManager::GetPathName(std::string *ipc_name) const {
+ #elif defined(__APPLE__)
+   ipc_name->assign(MacUtil::GetLabelForSuffix(""));
+ #else   // not _WIN32 nor __APPLE__
+-  // GetUserIPCName("<name>") => "/tmp/.mozc.<key>.<name>"
+-  constexpr char kIPCPrefix[] = "/tmp/.mozc.";
++  // GetUserIPCName("<name>") => "/tmp/.mimizc.<key>.<name>"
++  constexpr char kIPCPrefix[] = "/tmp/.mimizc.";
+   *ipc_name = kIPCPrefix;
+ #endif  // _WIN32
+ 
+diff --git a/src/protocol/renderer_command.proto b/src/protocol/renderer_command.proto
+index 1758479..552bf24 100644
+--- a/src/protocol/renderer_command.proto
++++ b/src/protocol/renderer_command.proto
+@@ -157,4 +157,8 @@ message RendererCommand {
+   }
+ 
+   optional ApplicationInfo application_info = 5;
++
++  // Identifies the originating view. Only the Linux renderer uses the socket.
++  optional uint64 mimizc_generation = 6;
++  optional string mimizc_reply = 7;
+ }
+diff --git a/src/renderer/qt/BUILD.bazel b/src/renderer/qt/BUILD.bazel
+index 81029fa..8b1d8aa 100644
+--- a/src/renderer/qt/BUILD.bazel
++++ b/src/renderer/qt/BUILD.bazel
+@@ -89,6 +89,8 @@ mozc_cc_qt_library(
+         "qt_server.h",
+     ],
+     deps = [
++        "//mimizc:packet",
++        "//mimizc:popup",
+         ":qt_ipc_thread",
+         ":qt_window_manager",
+         "//base:port",
+@@ -96,7 +98,6 @@ mozc_cc_qt_library(
+         "//base:vlog",
+         "//client:client_interface",
+         "//config:config_handler",
+-        "//ipc:named_event",
+         "//protocol:config_cc_proto",
+         "//protocol:renderer_cc_proto",
+         "//renderer:renderer_style_handler",
+@@ -116,6 +117,7 @@ mozc_cc_library(
+     deps = [
+         "//base:system_util",
+         "//ipc",
++        "//ipc:named_event",
+         "@com_google_absl//absl/functional:any_invocable",
+         "@com_google_absl//absl/strings",
+         "@com_google_absl//absl/time",
+diff --git a/src/renderer/qt/qt_ipc_server.cc b/src/renderer/qt/qt_ipc_server.cc
+index f3255f4..4cd1239 100644
+--- a/src/renderer/qt/qt_ipc_server.cc
++++ b/src/renderer/qt/qt_ipc_server.cc
+@@ -35,6 +35,7 @@
+ #include "absl/time/time.h"
+ #include "base/system_util.h"
+ #include "ipc/ipc.h"
++#include "ipc/named_event.h"
+ 
+ namespace mozc {
+ namespace renderer {
+@@ -56,7 +57,12 @@ std::string MakeServiceName() {
+ }  // namespace
+ 
+ QtIpcServer::QtIpcServer()
+-    : IPCServer(MakeServiceName(), kNumConnections, kIPCServerTimeOut) {}
++    : IPCServer(MakeServiceName(), kNumConnections, kIPCServerTimeOut) {
++  if (Connected()) {
++    NamedEventNotifier notifier(MakeServiceName());
++    notifier.Notify();
++  }
++}
+ QtIpcServer::~QtIpcServer() = default;
+ 
+ bool QtIpcServer::Process(absl::string_view request, std::string *response) {
+diff --git a/src/renderer/qt/qt_server.cc b/src/renderer/qt/qt_server.cc
+index 39a21b6..07c216d 100644
+--- a/src/renderer/qt/qt_server.cc
++++ b/src/renderer/qt/qt_server.cc
+@@ -27,6 +27,8 @@
+ // (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+ // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ 
++#include "mimizc/packet.h"
++#include "mimizc/page.h"
+ #include "renderer/qt/qt_server.h"
+ 
+ #if defined(__linux__) && !defined(__ANDROID__)
+@@ -34,6 +36,7 @@
+ #endif  // __linux__ && !__ANDROID__
+ 
+ #include <QApplication>
++#include <QTimer>
+ #include <QMetaType>
+ #include <QtGlobal>
+ #include <string>
+@@ -47,7 +50,6 @@
+ #include "absl/strings/string_view.h"
+ #include "base/system_util.h"
+ #include "base/vlog.h"
+-#include "ipc/named_event.h"
+ #include "protocol/config.pb.h"
+ #include "protocol/renderer_command.pb.h"
+ #include "renderer/qt/qt_ipc_thread.h"
+@@ -63,17 +65,6 @@ namespace mozc {
+ namespace renderer {
+ 
+ namespace {
+-constexpr char kServiceName[] = "renderer";
+-
+-std::string GetServiceName() {
+-  std::string name = kServiceName;
+-  const std::string desktop_name = SystemUtil::GetDesktopNameAsString();
+-  if (!desktop_name.empty()) {
+-    name += '.';
+-    name += desktop_name;
+-  }
+-  return name;
+-}
+ 
+ #if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
+ RendererStyleHandler::ColorTheme ToColorTheme(Qt::ColorScheme scheme) {
+@@ -116,10 +107,6 @@ int QtServer::StartServer(int argc, char** argv) {
+   qRegisterMetaType<std::string>("std::string");
+   QApplication app(argc, argv);
+ 
+-  // send "ready" event to the client
+-  const std::string name = GetServiceName();
+-  NamedEventNotifier notifier(name);
+-  notifier.Notify();
+ 
+   renderer_.Initialize();
+   InitColorThemeWatcher();
+@@ -142,9 +129,40 @@ void QtServer::InitColorThemeWatcher() {
+ }
+ 
+ bool QtServer::ExecCommandInternal(const commands::RendererCommand& command) {
+-  MOZC_VLOG(2) << command;
+-
+-  return renderer_.ExecCommand(command);
++  if (command.type() == commands::RendererCommand::NOOP) return true;
++
++  using mimizc::Packet;
++  static auto* popup = new mimizc::Popup;
++  static auto* heartbeat = new QTimer(popup);
++  heartbeat->stop();
++  heartbeat->disconnect();
++  if (!command.visible() || command.type() == commands::RendererCommand::SHUTDOWN) {
++    popup->Clear();
++    if (command.type() == commands::RendererCommand::SHUTDOWN) QApplication::quit();
++    return true;
++  }
++  const std::string path(command.mimizc_reply());
++  const auto generation = command.mimizc_generation();
++  const auto& r = command.preedit_rectangle();
++  auto reply = [path, generation](Packet::Kind kind, int id = 0) {
++    return mimizc::Reply(path, {generation, kind, id});
++  };
++  if (!reply(Packet::Shown) ||
++      !mimizc::Show(*popup, mimizc::FromOutput(command.output()), {r.left(), r.top()},
++                    r.bottom() - r.top(), mimizc::Appearance::Read(),
++                    [reply](int id) { reply(Packet::Select, id); })) {
++    popup->Clear();
++    reply(Packet::Fallback);
++    return true;
++  }
++  connect(heartbeat, &QTimer::timeout, popup, [reply] {
++    if (!reply(Packet::Alive)) {
++      heartbeat->stop();
++      popup->Clear();
++    }
++  });
++  heartbeat->start(700);
++  return true;
+ }
+ 
+ }  // namespace renderer
+diff --git a/src/renderer/renderer_client.cc b/src/renderer/renderer_client.cc
+index 74c4eba..054d20f 100644
+--- a/src/renderer/renderer_client.cc
++++ b/src/renderer/renderer_client.cc
+@@ -192,9 +192,8 @@ class RendererLauncher : public RendererLauncherInterface {
+     // ignore NOOP|SHUTDOWN
+     if (command.type() == commands::RendererCommand::UPDATE) {
+       absl::MutexLock l(mu_);
+-      if (!pending_command_.has_value()) {
+-        pending_command_ = command;
+-      }
++      // A newer generation (including hide) supersedes the startup frame.
++      pending_command_ = command;
+     }
+   }
+ 
+diff --git a/src/renderer/renderer_server.cc b/src/renderer/renderer_server.cc
+index 5c8a6e0..b56a7f2 100644
+--- a/src/renderer/renderer_server.cc
++++ b/src/renderer/renderer_server.cc
+@@ -110,7 +110,7 @@ class RendererServerSendCommand : public client::SendCommandInterface {
+       LOG(ERROR) << "RegisterWindowMessage failed: " << ::GetLastError();
+       return false;
+     }
+-    WPARAM type = static_cast<WPARAM>(command.type());
++    WPARAM type = (generation_ << 8) | static_cast<WPARAM>(command.type());
+     LPARAM id = static_cast<LPARAM>(command.id());
+     ::PostMessage(target, mozc_msg, type, id);
+ #endif  // _WIN32
+@@ -119,12 +119,14 @@ class RendererServerSendCommand : public client::SendCommandInterface {
+     return true;
+   }
+ 
+-  void set_receiver_handle(uint32_t receiver_handle) {
++  void set_receiver_handle(uint32_t receiver_handle, uint32_t generation) {
++    generation_ = generation;
+     receiver_handle_ = receiver_handle;
+   }
+ 
+  private:
+   uint32_t receiver_handle_;
++  uint32_t generation_ = 0;
+ };
+ 
+ RendererServer::RendererServer() : RendererServer(false) {}
+@@ -208,7 +210,8 @@ bool RendererServer::ExecCommandInternal(
+     if (command.has_application_info() &&
+         command.application_info().has_receiver_handle()) {
+       send_command_->set_receiver_handle(
+-          command.application_info().receiver_handle());
++          command.application_info().receiver_handle(),
++          static_cast<uint32_t>(command.mimizc_generation()));
+     } else {
+       LOG(WARNING) << "receiver_handle is not set";
+     }
+diff --git a/src/renderer/win32/BUILD.bazel b/src/renderer/win32/BUILD.bazel
+index f56f256..c42668f 100644
+--- a/src/renderer/win32/BUILD.bazel
++++ b/src/renderer/win32/BUILD.bazel
+@@ -59,6 +59,7 @@ mozc_win32_cc_prod_binary(
+         "//win32/installer:__subpackages__",  # Scheuklappen: keep
+     ],
+     deps = [
++        "@qt_win",
+         ":text_renderer",
+         ":win32_renderer_main_resources",
+         ":win32_server",
+@@ -254,6 +255,7 @@ mozc_cc_library(
+     tags = MOZC_TAGS.WIN_ONLY,
+     target_compatible_with = ["@platforms//os:windows"],
+     deps = [
++        "//mimizc:popup",
+         ":candidate_window",
+         ":indicator_window",
+         ":infolist_window",
+diff --git a/src/renderer/win32/win32_renderer_main.cc b/src/renderer/win32/win32_renderer_main.cc
+index 9f9e4db..6035b70 100644
+--- a/src/renderer/win32/win32_renderer_main.cc
++++ b/src/renderer/win32/win32_renderer_main.cc
+@@ -40,10 +40,24 @@
+ #include "renderer/win32/text_renderer.h"
+ #include "renderer/win32/win32_server.h"
+ 
++#include <QApplication>
++#include <QFileInfo>
++#include <QProcessEnvironment>
++
+ int main(int argc, char* argv[]) {
+   mozc::renderer::InitMozcRenderer(argv[0], &argc, &argv);
+ 
+   mozc::ScopedCOMInitializer com_initializer;
++  // Keep the native renderer available for recovery and plugin failures.
++  std::unique_ptr<QApplication> qt;
++  wchar_t exe[MAX_PATH] = {};
++  if (!qEnvironmentVariableIsSet("MIMIZC_NATIVE_RENDERER") &&
++      GetModuleFileNameW(nullptr, exe, MAX_PATH) < MAX_PATH &&
++      QFileInfo::exists(QFileInfo(QString::fromWCharArray(exe)).absolutePath() +
++                        "/platforms/qwindows.dll")) {
++    qt = std::make_unique<QApplication>(argc, argv);
++    qt->setQuitOnLastWindowClosed(false);
++  }
+ 
+   // The text renderer is shared among all the windows, and needs to outlive
+   // |server|.
+diff --git a/src/renderer/win32/window_manager.cc b/src/renderer/win32/window_manager.cc
+index 16d1e95..4ad137b 100644
+--- a/src/renderer/win32/window_manager.cc
++++ b/src/renderer/win32/window_manager.cc
+@@ -49,12 +49,13 @@
+ #include "renderer/win32/win32_renderer_util.h"
+ #include "renderer/window_util.h"
+ 
++#include "mimizc/page.h"
++
+ namespace mozc {
+ namespace renderer {
+ namespace win32 {
+ 
+ namespace {
+-
+ constexpr uint32_t kHideWindowDelay = 500;  // msec
+ const POINT kInvalidMousePosition = {-65535, -65535};
+ 
+@@ -72,9 +73,10 @@ WindowManager::WindowManager(TextRenderer* text_renderer)
+       candidates_finger_print_(0),
+       thread_id_(0) {}
+ 
+-WindowManager::~WindowManager() {}
++WindowManager::~WindowManager() = default;
+ 
+ void WindowManager::Initialize() {
++  if (QApplication::instance()) popup = std::make_unique<mimizc::Popup>();
+   DCHECK(!main_window_->IsWindow());
+   DCHECK(!cascading_window_->IsWindow());
+   DCHECK(!infolist_window_->IsWindow());
+@@ -89,6 +91,7 @@ void WindowManager::Initialize() {
+ }
+ 
+ void WindowManager::AsyncHideAllWindows() {
++  if (popup) QMetaObject::invokeMethod(popup.get(), &mimizc::Popup::Clear, Qt::QueuedConnection);
+   cascading_window_->ShowWindowAsync(SW_HIDE);
+   main_window_->ShowWindowAsync(SW_HIDE);
+   infolist_window_->ShowWindowAsync(SW_HIDE);
+@@ -114,6 +117,7 @@ void WindowManager::DestroyAllWindows() {
+ }
+ 
+ void WindowManager::HideAllWindows() {
++  if (popup) popup->Clear();
+   main_window_->ShowWindow(SW_HIDE);
+   cascading_window_->ShowWindow(SW_HIDE);
+   indicator_window_->Hide();
+@@ -128,6 +132,7 @@ void WindowManager::UpdateLayout(const commands::RendererCommand& command) {
+ 
+   // Hide all UI elements if |command.visible()| is false.
+   if (!command.visible()) {
++    if (popup) popup->Clear();
+     cascading_window_->ShowWindow(SW_HIDE);
+     main_window_->ShowWindow(SW_HIDE);
+     indicator_window_->Hide();
+@@ -185,6 +190,7 @@ void WindowManager::UpdateLayout(const commands::RendererCommand& command) {
+ 
+   if (!output.has_candidate_window()) {
+     // Hide candidate windows because there is no candidate to be displayed.
++    if (popup) popup->Clear();
+     cascading_window_->ShowWindow(SW_HIDE);
+     main_window_->ShowWindow(SW_HIDE);
+     infolist_window_->DelayHide(0);
+@@ -193,6 +199,7 @@ void WindowManager::UpdateLayout(const commands::RendererCommand& command) {
+ 
+   if (is_suggest && !show_suggest) {
+     // The candidate list is for suggestion but the visibility bit is off.
++    if (popup) popup->Clear();
+     cascading_window_->ShowWindow(SW_HIDE);
+     main_window_->ShowWindow(SW_HIDE);
+     infolist_window_->DelayHide(0);
+@@ -202,6 +209,7 @@ void WindowManager::UpdateLayout(const commands::RendererCommand& command) {
+   if (is_convert_or_predict && !show_candidate) {
+     // The candidate list is for conversion or prediction but the visibility
+     // bit is off.
++    if (popup) popup->Clear();
+     cascading_window_->ShowWindow(SW_HIDE);
+     main_window_->ShowWindow(SW_HIDE);
+     infolist_window_->DelayHide(0);
+@@ -210,6 +218,7 @@ void WindowManager::UpdateLayout(const commands::RendererCommand& command) {
+ 
+   const commands::CandidateWindow& candidate_window = output.candidate_window();
+   if (candidate_window.candidate_size() == 0) {
++    if (popup) popup->Clear();
+     cascading_window_->ShowWindow(SW_HIDE);
+     main_window_->ShowWindow(SW_HIDE);
+     infolist_window_->DelayHide(0);
+@@ -222,12 +231,35 @@ void WindowManager::UpdateLayout(const commands::RendererCommand& command) {
+   }
+ 
+   if (!candidate_layout.initialized()) {
++    if (popup) popup->Clear();
+     cascading_window_->ShowWindow(SW_HIDE);
+     main_window_->ShowWindow(SW_HIDE);
+     infolist_window_->DelayHide(0);
+     return;
+   }
+ 
++  if (popup && send_command_interface_ &&
++      ((is_suggest && show_suggest) || (is_convert_or_predict && show_candidate)) &&
++      !candidate_window.has_sub_candidate_window() &&
++      LayoutManager::GetWritingDirection(app_info) != LayoutManager::VERTICAL_WRITING) {
++    const CRect rect(candidate_layout.exclude_region());
++    if (mimizc::Show(*popup, mimizc::FromOutput(output),
++                      {static_cast<int>(candidate_layout.position().x), static_cast<int>(rect.top)}, rect.Height(),
++                      mimizc::Appearance::Read(), [this](int id) {
++                        commands::SessionCommand select;
++                        select.set_type(commands::SessionCommand::SELECT_CANDIDATE);
++                        select.set_id(id);
++                        commands::Output ignored;
++                        send_command_interface_->SendCommand(select, &ignored);
++                      })) {
++      cascading_window_->ShowWindow(SW_HIDE);
++      main_window_->ShowWindow(SW_HIDE);
++      infolist_window_->DelayHide(0);
++      return;
++    }
++  }
++
++  if (popup) popup->Clear();
+   // Currently, we do not use finger print.
+   bool candidate_changed = true;
+ 
+@@ -408,6 +440,7 @@ bool WindowManager::IsAvailable() const {
+ 
+ void WindowManager::SetSendCommandInterface(
+     client::SendCommandInterface* send_command_interface) {
++  send_command_interface_ = send_command_interface;
+   main_window_->SetSendCommandInterface(send_command_interface);
+   cascading_window_->SetSendCommandInterface(send_command_interface);
+   infolist_window_->SetSendCommandInterface(send_command_interface);
+diff --git a/src/renderer/win32/window_manager.h b/src/renderer/win32/window_manager.h
+index de26d3e..8d5d925 100644
+--- a/src/renderer/win32/window_manager.h
++++ b/src/renderer/win32/window_manager.h
+@@ -42,6 +42,8 @@
+ #include "renderer/win32/text_renderer.h"
+ #include "renderer/win32/win32_renderer_util.h"
+ 
++namespace mimizc { class Popup; }
++
+ namespace mozc {
+ namespace renderer {
+ namespace win32 {
+@@ -66,6 +68,8 @@ class WindowManager {
+   void PreTranslateMessage(const MSG& message);
+ 
+  private:
++  // Owned by the renderer UI thread. The TSF DLL never loads Qt.
++  std::unique_ptr<mimizc::Popup> popup;
+   TextRenderer* text_renderer_;  // Not owned.
+   std::unique_ptr<CandidateWindow> main_window_;
+   std::unique_ptr<CandidateWindow> cascading_window_;
+diff --git a/src/unix/build_package.py b/src/unix/build_package.py
+index efaeedb..11bc95d 100644
+--- a/src/unix/build_package.py
++++ b/src/unix/build_package.py
+@@ -48,10 +48,10 @@ class Packager:
+     self.location_rules = {
+         'ibus_mozc': args.ibus_mozc_path,
+         'icons.zip': '/tmp/icons.zip',
+-        'mozc.xml': os.path.join(args.ibus_component_dir, 'mozc.xml'),
+-        'mozc_server': os.path.join(args.mozc_dir, 'mozc_server'),
+-        'mozc_tool': os.path.join(args.mozc_dir, 'mozc_tool'),
+-        'mozc_renderer': os.path.join(args.mozc_dir, 'mozc_renderer'),
++        'mozc.xml': os.path.join(args.ibus_component_dir, 'mimizc.xml'),
++        'mozc_server': os.path.join(args.mozc_dir, 'mimizc_server'),
++        'mozc_tool': os.path.join(args.mozc_dir, 'mimizc_tool'),
++        'mozc_renderer': os.path.join(args.mozc_dir, 'mimizc_renderer'),
+         'mozc_emacs_helper': os.path.join(args.emacs_helper_dir,
+                                           'mozc_emacs_helper'),
+         'mozc.el': os.path.join(args.emacs_client_dir, 'mozc.el'),
+@@ -73,6 +73,8 @@ class Packager:
+   def LocateFiles(self, top_dir: str, files: List[str]) -> None:
+     """Locate files to install directories."""
+     for src in files:
++      if os.path.basename(src) in ('mozc.el', 'mozc_emacs_helper'):
++        continue
+       dest_name = self.GetDestName(src)
+       dest_path = self.JoinTopDir(top_dir, dest_name)
+       os.makedirs(os.path.dirname(dest_path), exist_ok=True)
+diff --git a/src/unix/ibus/BUILD.bazel b/src/unix/ibus/BUILD.bazel
+index 1051115..4859e55 100644
+--- a/src/unix/ibus/BUILD.bazel
++++ b/src/unix/ibus/BUILD.bazel
+@@ -200,6 +200,7 @@ mozc_cc_library(
+         "ENABLE_QT_RENDERER",
+     ],
+     deps = [
++        "//mimizc:channel",
+         ":candidate_window_handler",
+         ":ibus_config",
+         ":ibus_header",
+diff --git a/src/unix/ibus/candidate_window_handler.cc b/src/unix/ibus/candidate_window_handler.cc
+index 6c6e215..6adb8c8 100644
+--- a/src/unix/ibus/candidate_window_handler.cc
++++ b/src/unix/ibus/candidate_window_handler.cc
+@@ -114,6 +114,10 @@ bool CandidateWindowHandler::SendUpdateCommand(IbusEngineWrapper* engine,
+   *command.mutable_output() = output;
+   command.set_type(RendererCommand::UPDATE);
+   command.set_visible(visibility);
++  if (!reply_path_.empty()) {
++    command.set_mimizc_reply(reply_path_);
++    command.set_mimizc_generation(generation_);
++  }
+   RendererCommand::ApplicationInfo* appinfo =
+       command.mutable_application_info();
+ 
+diff --git a/src/unix/ibus/candidate_window_handler.h b/src/unix/ibus/candidate_window_handler.h
+index e8a52ad..c56ac77 100644
+--- a/src/unix/ibus/candidate_window_handler.h
++++ b/src/unix/ibus/candidate_window_handler.h
+@@ -67,6 +67,11 @@ class CandidateWindowHandler : public CandidateWindowHandlerInterface {
+ 
+   void RegisterGSettingsObserver();
+ 
++  void SetDestination(std::string path, uint64_t generation) {
++    reply_path_ = path;
++    generation_ = generation;
++  }
++
+   void OnSettingsUpdated(absl::string_view key,
+                          const GsettingsWrapper::Variant& value);
+ 
+@@ -78,6 +83,8 @@ class CandidateWindowHandler : public CandidateWindowHandlerInterface {
+   std::unique_ptr<commands::Output> last_update_output_;
+ 
+  private:
++  std::string reply_path_;
++  uint64_t generation_ = 0;
+   std::string GetFontDescription() const;
+   std::string custom_font_description_;
+   bool use_custom_font_description_;
+diff --git a/src/unix/ibus/gen_mozc_xml.py b/src/unix/ibus/gen_mozc_xml.py
+index 22f9faa..ff475ec 100755
+--- a/src/unix/ibus/gen_mozc_xml.py
++++ b/src/unix/ibus/gen_mozc_xml.py
+@@ -42,7 +42,7 @@ import sys
+ # A dictionary from --branding to a product name which is embedded into the
+ # properties above.
+ PRODUCT_NAMES = {
+-    'Mozc': 'Mozc',
++    'Mozc': 'Mimizc',
+     'GoogleJapaneseInput': 'Google Japanese Input',
+ }
+ 
+@@ -72,7 +72,7 @@ def OutputXml(component, ibus_mozc_path):
+ 
+   Args:
+     component: A dictionary from a property name to a property value of the
+-      ibus-mozc component. For example, {'name': 'com.google.IBus.Mozc'}.
++      ibus-mozc component. For example, {'name': 'org.mimizc.IBus.Mimizc'}.
+     ibus_mozc_path: A path to ibus-engine-mozc.
+   """
+   print('<component>')
+@@ -84,9 +84,9 @@ def OutputXml(component, ibus_mozc_path):
+   print("""
+ <!-- Settings of <engines> and <layout> are stored in ibus_config.textproto -->
+ <!-- under the user configuration directory, which is either of: -->
+-<!-- * $XDG_CONFIG_HOME/mozc/ibus_config.textproto -->
+-<!-- * $HOME/.config/mozc/ibus_config.textproto -->
+-<!-- * $HOME/.mozc/ibus_config.textproto -->
++<!-- * $XDG_CONFIG_HOME/mimizc/ibus_config.textproto -->
++<!-- * $HOME/.config/mimizc/ibus_config.textproto -->
++<!-- * $HOME/.mimizc/ibus_config.textproto -->
+ <!-- `ibus write-cache; ibus restart` might be necessary to apply changes. -->
+ """)
+ 
+@@ -100,7 +100,7 @@ def OutputCpp(component, engine_common):
+ 
+   Args:
+     component: A dictionary from a property name to a property value of the
+-      ibus-mozc component. For example, {'name': 'com.google.IBus.Mozc'}.
++      ibus-mozc component. For example, {'name': 'org.mimizc.IBus.Mimizc'}.
+     engine_common: A dictionary from a property name to a property value that
+       are commonly used in all engines. For example, {'language': 'ja'}.
+   """
+@@ -153,19 +153,19 @@ def main():
+   product_name = PRODUCT_NAMES[options.branding]
+   ibus_mozc_path = options.ibus_mozc_path
+   ibus_mozc_icon_path = options.ibus_mozc_icon_path
+-  setup_path = os.path.join(options.server_dir, 'mozc_tool')
++  setup_path = os.path.join(options.server_dir, 'mimizc_tool')
+ 
+   # Information to generate <component> part of mozc.xml.
+   component = {
+-      'name': 'com.google.IBus.Mozc',
++      'name': 'org.mimizc.IBus.Mimizc',
+       'description': product_name + ' Component',
+       'exec': ibus_mozc_path + ' --ibus',
+       # TODO(mazda): Generate the version number.
+       'version': '0.0.0.0',
+-      'author': 'Google LLC',
++      'author': 'Mimizc Project',
+       'license': 'New BSD',
+-      'homepage': 'https://github.com/google/mozc',
+-      'textdomain': 'ibus-mozc',
++      'homepage': 'https://github.com/soramimi/mimizc',
++      'textdomain': 'ibus-mimizc',
+   }
+ 
+   engine_common = {
+diff --git a/src/unix/ibus/ibus_config.textproto b/src/unix/ibus/ibus_config.textproto
+index e4829dd..63baad9 100644
+--- a/src/unix/ibus/ibus_config.textproto
++++ b/src/unix/ibus/ibus_config.textproto
+@@ -38,8 +38,8 @@
+ # string fields are limited to 100 bytes.
+ 
+ engines {
+-  name : "mozc-jp"
+-  longname : "Mozc"
++  name : "mimizc-jp"
++  longname : "Mimizc"
+   layout : "default"
+   layout_variant : ""
+   layout_option : ""
+@@ -47,8 +47,8 @@ engines {
+   symbol : "あ"
+ }
+ engines {
+-  name : "mozc-on"
+-  longname : "Mozc:あ"
++  name : "mimizc-on"
++  longname : "Mimizc:あ"
+   layout : "default"
+   layout_variant : ""
+   layout_option : ""
+@@ -57,8 +57,8 @@ engines {
+   composition_mode : HIRAGANA
+ }
+ engines {
+-  name : "mozc-off"
+-  longname : "Mozc:A_"
++  name : "mimizc-off"
++  longname : "Mimizc:A_"
+   layout : "default"
+   layout_variant : ""
+   layout_option : ""
+diff --git a/src/unix/ibus/ibus_config_test.cc b/src/unix/ibus/ibus_config_test.cc
+index 14f691d..2a6203a 100644
+--- a/src/unix/ibus/ibus_config_test.cc
++++ b/src/unix/ibus/ibus_config_test.cc
+@@ -53,13 +53,13 @@ active_on_launch: False
+ 
+   const std::string expected_xml = R"(<engines>
+ <engine>
+-  <description>Mozc (Japanese Input Method)</description>
++  <description>Mimizc (Japanese Input Method)</description>
+   <language>ja</language>
+-  <icon>/usr/share/ibus-mozc/product_icon.png</icon>
++  <icon>/usr/share/ibus-mimizc/product_icon.png</icon>
+   <rank>80</rank>
+   <icon_prop_key>InputMode</icon_prop_key>
+   <symbol>あ</symbol>
+-  <setup>/usr/lib/mozc/mozc_tool --mode=config_dialog</setup>
++  <setup>/usr/lib/mimizc/mimizc_tool --mode=config_dialog</setup>
+   <name>mozc-jp</name>
+   <longname>Mozc</longname>
+   <layout>default</layout>
+diff --git a/src/unix/ibus/mozc_engine.cc b/src/unix/ibus/mozc_engine.cc
+index d21b0b8..9252702 100644
+--- a/src/unix/ibus/mozc_engine.cc
++++ b/src/unix/ibus/mozc_engine.cc
+@@ -75,9 +75,6 @@ namespace mozc {
+ namespace ibus {
+ namespace {
+ 
+-// The ID for candidates which are not associated with texts.
+-const int32_t kBadCandidateId = -1;
+-
+ // Default UI locale
+ constexpr char kMozcDefaultUILocale[] = "en_US.UTF-8";
+ 
+@@ -209,12 +206,14 @@ void UpdateEnvironMap(absl::flat_hash_map<std::string, std::string>& env,
+ }
+ 
+ bool UseMozcCandidateWindow(const IbusConfig& ibus_config) {
++  // XWayland cannot guarantee placement for native Wayland clients.
++  if (std::getenv("WAYLAND_DISPLAY") || !std::getenv("DISPLAY")) return false;
+   if (!absl::GetFlag(FLAGS_use_mozc_renderer)) {
+     return false;
+   }
+ 
+   const std::string renderer_path =
+-      FileUtil::JoinPath(SystemUtil::GetServerDirectory(), "mozc_renderer");
++      FileUtil::JoinPath(SystemUtil::GetServerDirectory(), "mimizc_renderer");
+   if (absl::Status s = FileUtil::FileExists(renderer_path); !s.ok()) {
+     LOG(ERROR) << s;
+     return false;
+@@ -258,27 +257,29 @@ void MozcEngine::CandidateClicked(IbusEngineWrapper* engine, uint index,
+   if (index >= unique_candidate_ids_.size()) {
+     return;
+   }
+-  const int32_t id = unique_candidate_ids_[index];
+-  if (id == kBadCandidateId) {
++  const auto id = unique_candidate_ids_[index];
++  if (!id) {
+     return;
+   }
+   commands::Output output;
+   commands::SessionCommand command;
+   command.set_type(commands::SessionCommand::SELECT_CANDIDATE);
+-  command.set_id(id);
+-  client_->SendCommand(command, &output);
+-  UpdateAll(engine, output);
++  command.set_id(*id);
++  if (client_->SendCommand(command, &output)) UpdateAll(engine, output);
+ }
+ 
+ void MozcEngine::CursorDown(IbusEngineWrapper* engine) {
+-  // TODO(mazda): Implement this.
++  if (!unique_candidate_ids_.empty()) ProcessKeyEvent(engine, IBUS_KEY_Down, 0, 0);
+ }
+ 
+ void MozcEngine::CursorUp(IbusEngineWrapper* engine) {
+-  // TODO(mazda): Implement this.
++  if (!unique_candidate_ids_.empty()) ProcessKeyEvent(engine, IBUS_KEY_Up, 0, 0);
+ }
+ 
+ void MozcEngine::Disable(IbusEngineWrapper* engine) {
++  channel_.Cancel();
++  unique_candidate_ids_.clear();
++
+   RevertSession(engine);
+   GetCandidateWindowHandler(engine)->Hide(engine);
+   key_event_handler_->Clear();
+@@ -341,11 +342,17 @@ void MozcEngine::Enable(IbusEngineWrapper* engine) {
+ }
+ 
+ void MozcEngine::FocusIn(IbusEngineWrapper* engine) {
++  channel_.Cancel();
++  unique_candidate_ids_.clear();
++  fallback_ = false;
+   property_handler_->Register(engine);
+   UpdatePreeditMethod();
+ }
+ 
+ void MozcEngine::FocusOut(IbusEngineWrapper* engine) {
++  channel_.Cancel();
++  unique_candidate_ids_.clear();
++
+   GetCandidateWindowHandler(engine)->Hide(engine);
+   property_handler_->ResetContentType(engine);
+ 
+@@ -361,13 +368,11 @@ void MozcEngine::FocusOut(IbusEngineWrapper* engine) {
+ }
+ 
+ void MozcEngine::PageDown(IbusEngineWrapper* engine) {
+-  // TODO(mazda,yusukes): Implement this to support arrow icons inside the Gtk+
+-  // candidate window.
++  if (!unique_candidate_ids_.empty()) ProcessKeyEvent(engine, IBUS_KEY_Page_Down, 0, 0);
+ }
+ 
+ void MozcEngine::PageUp(IbusEngineWrapper* engine) {
+-  // TODO(mazda,yusukes): Implement this to support arrow icons inside the Gtk+
+-  // candidate window.
++  if (!unique_candidate_ids_.empty()) ProcessKeyEvent(engine, IBUS_KEY_Page_Up, 0, 0);
+ }
+ 
+ bool MozcEngine::ProcessKeyEvent(IbusEngineWrapper* engine, uint keyval,
+@@ -433,7 +438,12 @@ void MozcEngine::PropertyShow(IbusEngineWrapper* engine,
+   // We can ignore the signal.
+ }
+ 
+-void MozcEngine::Reset(IbusEngineWrapper* engine) { RevertSession(engine); }
++void MozcEngine::Reset(IbusEngineWrapper* engine) {
++  channel_.Cancel();
++  unique_candidate_ids_.clear();
++  GetCandidateWindowHandler(engine)->Hide(engine);
++  RevertSession(engine);
++}
+ 
+ void MozcEngine::SetCapabilities(IbusEngineWrapper* engine, uint capabilities) {
+   // Do nothing.
+@@ -441,7 +451,8 @@ void MozcEngine::SetCapabilities(IbusEngineWrapper* engine, uint capabilities) {
+ 
+ void MozcEngine::SetCursorLocation(IbusEngineWrapper* engine, int x, int y,
+                                    int w, int h) {
+-  GetCandidateWindowHandler(engine)->UpdateCursorRect(engine);
++  if (!unique_candidate_ids_.empty())
++    GetCandidateWindowHandler(engine)->UpdateCursorRect(engine);
+ }
+ 
+ void MozcEngine::SetContentType(IbusEngineWrapper* engine, uint purpose,
+@@ -449,6 +460,9 @@ void MozcEngine::SetContentType(IbusEngineWrapper* engine, uint purpose,
+   const bool prev_disabled = property_handler_->IsDisabled();
+   property_handler_->UpdateContentType(engine);
+   if (!prev_disabled && property_handler_->IsDisabled()) {
++    channel_.Cancel();
++    unique_candidate_ids_.clear();
++    GetCandidateWindowHandler(engine)->Hide(engine);
+     // Make sure on-going composition is reverted.
+     RevertSession(engine);
+   }
+@@ -459,8 +473,36 @@ bool MozcEngine::UpdateAll(IbusEngineWrapper* engine,
+   UpdateDeletionRange(engine, output);
+   UpdateResult(engine, output);
+   preedit_handler_->Update(engine, output);
+-  GetCandidateWindowHandler(engine)->Update(engine, output);
++  channel_.Cancel();
++  unique_candidate_ids_.clear();
+   UpdateCandidateIDMapping(output);
++  auto* handler = GetCandidateWindowHandler(engine);
++  if (handler == &mozc_candidate_window_handler_ && !unique_candidate_ids_.empty()) {
++    // EngineRegistrar constructs a temporary wrapper per event.
++    auto weak = std::shared_ptr<GWeakRef>(new GWeakRef, [](GWeakRef* ref) {
++      g_weak_ref_clear(ref);
++      delete ref;
++    });
++    g_weak_ref_init(weak.get(), engine->GetEngine());
++    const auto generation = channel_.Begin([this, weak, output](mimizc::Packet packet) {
++      auto* object = static_cast<IBusEngine*>(g_weak_ref_get(weak.get()));
++      if (!object) return;
++      IbusEngineWrapper wrapper(object);
++      if (packet.kind == mimizc::Packet::Fallback) {
++        fallback_ = true;
++        mozc_candidate_window_handler_.Hide(&wrapper);
++        ibus_candidate_window_handler_.Update(&wrapper, output);
++      } else {
++        auto it = std::find(unique_candidate_ids_.begin(), unique_candidate_ids_.end(),
++                            packet.id);
++        if (it != unique_candidate_ids_.end())
++          CandidateClicked(&wrapper, it - unique_candidate_ids_.begin(), 1, 0);
++      }
++      g_object_unref(object);
++    });
++    mozc_candidate_window_handler_.SetDestination(channel_.Path(), generation);
++  }
++  handler->Update(engine, output);
+ 
+   property_handler_->Update(engine, output);
+ 
+@@ -506,7 +548,7 @@ bool MozcEngine::UpdateCandidateIDMapping(const commands::Output& output) {
+     } else {
+       // The parent node of the cascading window does not have an id since the
+       // node does not contain a candidate word.
+-      unique_candidate_ids_.push_back(kBadCandidateId);
++      unique_candidate_ids_.push_back(std::nullopt);
+     }
+   }
+   return true;
+@@ -642,7 +684,7 @@ bool MozcEngine::ExecuteCallback(IbusEngineWrapper* engine,
+ 
+ CandidateWindowHandlerInterface* MozcEngine::GetCandidateWindowHandler(
+     IbusEngineWrapper* engine) {
+-  if (use_mozc_candidate_window_ &&
++  if (use_mozc_candidate_window_ && !fallback_ && !channel_.Path().empty() &&
+       engine->CheckCapabilities(IBUS_CAP_PREEDIT_TEXT)) {
+     return &mozc_candidate_window_handler_;
+   }
+diff --git a/src/unix/ibus/mozc_engine.h b/src/unix/ibus/mozc_engine.h
+index fe2a95f..61fa81d 100644
+--- a/src/unix/ibus/mozc_engine.h
++++ b/src/unix/ibus/mozc_engine.h
+@@ -30,9 +30,11 @@
+ #ifndef MOZC_UNIX_IBUS_MOZC_ENGINE_H_
+ #define MOZC_UNIX_IBUS_MOZC_ENGINE_H_
+ 
++#include "mimizc/channel.h"
+ #include <cstdint>
+ #include <memory>
+ #include <string>
++#include <optional>
+ #include <vector>
+ 
+ #include "absl/container/flat_hash_map.h"
+@@ -141,13 +143,15 @@ class MozcEngine : public EngineInterface {
+ 
+   // If true, uses Mozc candidate window instead of IBus default one.
+   bool use_mozc_candidate_window_;
++  bool fallback_ = false;
++  mimizc::Channel channel_;
+   // TODO(nona): Introduce CandidateWindowHandlerManager to avoid direct access.
+   CandidateWindowHandler mozc_candidate_window_handler_;
+   IBusCandidateWindowHandler ibus_candidate_window_handler_;
+   config::Config::PreeditMethod preedit_method_;
+ 
+   // Unique IDs of candidates that are currently shown.
+-  std::vector<int32_t> unique_candidate_ids_;
++  std::vector<std::optional<int32_t>> unique_candidate_ids_;
+   IbusConfig ibus_config_;
+ 
+   friend class MozcEngineTestPeer;
+diff --git a/src/unix/ibus/path_util.cc b/src/unix/ibus/path_util.cc
+index e7d1e30..ffcdfd3 100644
+--- a/src/unix/ibus/path_util.cc
++++ b/src/unix/ibus/path_util.cc
+@@ -32,7 +32,7 @@
+ #include <string>
+ 
+ #ifndef MOZC_IBUS_INSTALL_DIR
+-#define MOZC_IBUS_INSTALL_DIR "/usr/share/ibus-mozc"
++#define MOZC_IBUS_INSTALL_DIR "/usr/share/ibus-mimizc"
+ #endif  // MOZC_IBUS_INSTALL_DIR
+ 
+ namespace mozc {
+diff --git a/src/win32/base/tsf_profile.cc b/src/win32/base/tsf_profile.cc
+index 120e6dc..04627fe 100644
+--- a/src/win32/base/tsf_profile.cc
++++ b/src/win32/base/tsf_profile.cc
+@@ -54,16 +54,16 @@ static const GUID kGoogleJapaneseInputProfile = {
+ 
+ #else  // GOOGLE_JAPANESE_INPUT_BUILD
+ 
+-// {10A67BC8-22FA-4A59-90DC-2546652C56BF}
++// {DA5EF8E1-22FA-4A59-90DC-2546652C56BF}
+ static const GUID kMozcTextService = {
+-    0x10a67bc8,
++    0xda5ef8e1,
+     0x22fa,
+     0x4a59,
+     {0x90, 0xdc, 0x25, 0x46, 0x65, 0x2c, 0x56, 0xbf}};
+ 
+-// {186F700C-71CF-43FE-A00E-AACB1D9E6D3D}
++// {FDE2BDF1-71CF-43FE-A00E-AACB1D9E6D3D}
+ static const GUID kMozcProfile = {
+-    0x186f700c,
++    0xfde2bdf1,
+     0x71cf,
+     0x43fe,
+     {0xa0, 0x0e, 0xaa, 0xcb, 0x1d, 0x9e, 0x6d, 0x3d}};
+diff --git a/src/win32/installer/build_installer.py b/src/win32/installer/build_installer.py
+index 4bccad8..02eee91 100644
+--- a/src/win32/installer/build_installer.py
++++ b/src/win32/installer/build_installer.py
+@@ -131,7 +131,7 @@ def run_wix4(args) -> None:
+         f'Software\\Google\\Update\\ClientState\\{{{omaha_guid}}}'
+     )
+   elif branding == 'Mozc':
+-    upgrade_code = 'DD94B570-B5E2-4100-9D42-61930C611D8A'
++    upgrade_code = 'AEF5C60A-6B30-4C50-AFBF-89AEF0F201D9'
+ 
+   omaha_channel_type = 'dev' if version.IsDevChannel() else 'stable'
+   vs_configuration_name = 'Debug' if args.debug_build else 'Release'
+diff --git a/src/win32/installer/installer_oss_64bit.wxs b/src/win32/installer/installer_oss_64bit.wxs
+index d1d8794..2bd4e5b 100644
+--- a/src/win32/installer/installer_oss_64bit.wxs
++++ b/src/win32/installer/installer_oss_64bit.wxs
+@@ -57,8 +57,8 @@
+     http://msdn.microsoft.com/en-us/library/aa367850.aspx.
+     So we change the product ID for every new version.
+   -->
+-  <Package Name="Mozc" Language="1041" Codepage="932" Version="$(var.MozcVersion)" Manufacturer="Google LLC" UpgradeCode="$(var.UpgradeCode)" InstallerVersion="500">
+-    <SummaryInformation Keywords="Installer" Description="Mozc インストーラー" Manufacturer="Google LLC" Codepage="932" />
++  <Package Name="Mimizc" Language="1041" Codepage="932" Version="$(var.MozcVersion)" Manufacturer="Mimizc Project" UpgradeCode="$(var.UpgradeCode)" InstallerVersion="500">
++    <SummaryInformation Keywords="Installer" Description="Mimizc インストーラー" Manufacturer="Mimizc Project" Codepage="932" />
+ 
+     <!--
+        While obtaining the OS build number from the registry does not seem to be officially
+@@ -101,10 +101,10 @@
+     <Property Id="OS_BUILD_NUMBER" Secure="yes">
+       <RegistrySearch Id="CurrentBuildNumberValue" Type="raw" Root="HKLM" Key="SOFTWARE\Microsoft\Windows NT\CurrentVersion" Name="CurrentBuildNumber" />
+     </Property>
+-    <Launch Condition="(OS_BUILD_NUMBER AND (OS_BUILD_NUMBER &gt;= 17763)) OR (REMOVE=&quot;ALL&quot;)" Message="Mozc をインストールするには Windows 10 1809 以降にアップグレードする必要があります。" />
++    <Launch Condition="(OS_BUILD_NUMBER AND (OS_BUILD_NUMBER &gt;= 17763)) OR (REMOVE=&quot;ALL&quot;)" Message="Mimizc をインストールするには Windows 10 1809 以降にアップグレードする必要があります。" />
+ 
+     <!-- Check if the user have the administrative privileges. -->
+-    <Launch Condition="Privileged" Message="Mozc をインストールするには管理者権限が必要です。" />
++    <Launch Condition="Privileged" Message="Mimizc をインストールするには管理者権限が必要です。" />
+     <Media Id="1" Cabinet="Mozc.cab" EmbedCab="yes" CompressionLevel="high" />
+ 
+     <?if $(var.MozcTIP64ArmPath) == "" and $(var.MozcTIP64XPath) == "" and $(var.MozcUniversalInstaller) == "" ?>
+@@ -136,10 +136,10 @@
+     </Upgrade>
+ 
+     <UI>
+-      <Error Id="4000" Message="新しいバージョンの Mozc が既にインストールされています。" />
++      <Error Id="4000" Message="新しいバージョンの Mimizc が既にインストールされています。" />
+     </UI>
+ 
+-    <Feature Id="MozcInstall" Title="Mozc" Level="1">
++    <Feature Id="MozcInstall" Title="Mimizc" Level="1">
+       <ComponentRef Id="MozcTIP32" />
+       <ComponentRef Id="MozcTIP64" />
+       <?if $(var.MozcTIP64ArmPath) != "" and $(var.MozcTIP64XPath) != "" ?>
+@@ -241,12 +241,12 @@
+     </InstallExecuteSequence>
+ 
+     <StandardDirectory Id="ProgramFilesFolder">
+-      <Directory Id="MozcDir" Name="Mozc">
++      <Directory Id="MozcDir" Name="Mimizc">
+         <Component Id="MozcConverter">
+-          <File Id="mozc_server.exe" Name="mozc_server.exe" DiskId="1" Checksum="yes" Source="$(var.MozcServer64Path)" Vital="yes" />
++          <File Id="mozc_server.exe" Name="mimizc_server.exe" DiskId="1" Checksum="yes" Source="$(var.MozcServer64Path)" Vital="yes" />
+         </Component>
+         <Component Id="MozcCacheService">
+-          <File Id="mozc_cache_service.exe" Name="mozc_cache_service.exe" DiskId="1" Checksum="yes" Source="$(var.MozcCacheService64Path)" Vital="yes" KeyPath="yes" />
++          <File Id="mozc_cache_service.exe" Name="mimizc_cache_service.exe" DiskId="1" Checksum="yes" Source="$(var.MozcCacheService64Path)" Vital="yes" KeyPath="yes" />
+           <!--
+             To use localized description, set Description as follows:
+               Description="@[#mozc_cache_service.exe],-N"
+@@ -260,7 +260,7 @@
+             |mozc::kMozcCacheServiceName| defined in base/const.h.
+             TODO(yukawa): Share these parameters. http://b/2357270
+           -->
+-          <ServiceInstall Id="MozcCacheService" Name="MozcCacheService" DisplayName="@[#mozc_cache_service.exe],-100" Description="@[#mozc_cache_service.exe],-101" Type="ownProcess" Start="auto" ErrorControl="normal" />
++          <ServiceInstall Id="MozcCacheService" Name="MimizcCacheService" DisplayName="@[#mozc_cache_service.exe],-100" Description="@[#mozc_cache_service.exe],-101" Type="ownProcess" Start="auto" ErrorControl="normal" />
+           <!--
+             The following entry which stops our cache service both on
+             installation and uninstallation should be the first entry in
+@@ -268,30 +268,30 @@
+             recognise that the specified service will be stopped during the
+             instalaltion.  See http://b/2440272 for details.
+           -->
+-          <ServiceControl Id="StopMozcCacheService" Name="MozcCacheService" Stop="both" Remove="uninstall" Wait="yes" />
++          <ServiceControl Id="StopMozcCacheService" Name="MimizcCacheService" Stop="both" Remove="uninstall" Wait="yes" />
+         </Component>
+         <Component Id="MozcTIP32" Permanent="no" Bitness="always32">
+-          <File Id="mozc_tip32.dll" Name="mozc_tip32.dll" DiskId="1" Checksum="yes" Source="$(var.MozcTIP32Path)" Vital="yes" />
++          <File Id="mozc_tip32.dll" Name="mimizc_tip32.dll" DiskId="1" Checksum="yes" Source="$(var.MozcTIP32Path)" Vital="yes" />
+         </Component>
+         <Component Id="MozcTIP64" Permanent="no" Bitness="always64">
+-          <File Id="mozc_tip64.dll" Name="mozc_tip64.dll" DiskId="1" Checksum="yes" Source="$(var.MozcTIP64Path)" Vital="yes" />
++          <File Id="mozc_tip64.dll" Name="mimizc_tip64.dll" DiskId="1" Checksum="yes" Source="$(var.MozcTIP64Path)" Vital="yes" />
+         </Component>
+         <?if $(var.MozcTIP64ArmPath) != "" and $(var.MozcTIP64XPath) != "" ?>
+           <Component Id="MozcTIP64Arm" Permanent="no" Bitness="always64">
+-            <File Id="mozc_tip64arm.dll" Name="mozc_tip64arm.dll" DiskId="1" Checksum="yes" Source="$(var.MozcTIP64ArmPath)" Vital="yes" />
++            <File Id="mozc_tip64arm.dll" Name="mimizc_tip64arm.dll" DiskId="1" Checksum="yes" Source="$(var.MozcTIP64ArmPath)" Vital="yes" />
+           </Component>
+           <Component Id="MozcTIP64X" Permanent="no" Bitness="always64">
+-            <File Id="mozc_tip64x.dll" Name="mozc_tip64x.dll" DiskId="1" Checksum="yes" Source="$(var.MozcTIP64XPath)" Vital="yes" />
++            <File Id="mozc_tip64x.dll" Name="mimizc_tip64x.dll" DiskId="1" Checksum="yes" Source="$(var.MozcTIP64XPath)" Vital="yes" />
+           </Component>
+         <?endif?>
+         <Component Id="MozcBroker" Permanent="no">
+-          <File Id="mozc_broker.exe" Name="mozc_broker.exe" DiskId="1" Checksum="yes" Source="$(var.MozcBroker64Path)" Vital="yes" />
++          <File Id="mozc_broker.exe" Name="mimizc_broker.exe" DiskId="1" Checksum="yes" Source="$(var.MozcBroker64Path)" Vital="yes" />
+         </Component>
+         <Component Id="MozcRenderer">
+-          <File Id="mozc_renderer.exe" Name="mozc_renderer.exe" DiskId="1" Vital="yes" Checksum="yes" Source="$(var.MozcRenderer64Path)" />
++          <File Id="mozc_renderer.exe" Name="mimizc_renderer.exe" DiskId="1" Vital="yes" Checksum="yes" Source="$(var.MozcRenderer64Path)" />
+         </Component>
+         <Component Id="MozcTool">
+-          <File Id="mozc_tool.exe" Name="mozc_tool.exe" DiskId="1" Checksum="yes" Source="$(var.MozcToolPath)" Vital="yes" />
++          <File Id="mozc_tool.exe" Name="mimizc_tool.exe" DiskId="1" Checksum="yes" Source="$(var.MozcToolPath)" Vital="yes" />
+         </Component>
+         <?if $(var.VSConfigurationName) = "Release" ?>
+           <Component Id="msvcp140">
+@@ -370,8 +370,8 @@
+       connection.
+     -->
+     <Component Id="SysProcs" Directory="TARGETDIR">
+-      <RegistryValue Id="SysProcsMozcConverter" Root="HKLM" Key="SYSTEM\CurrentControlSet\Control\Terminal Server\SysProcs" Name="mozc_server.exe" Value="0" Action="write" Type="integer" />
+-      <RegistryValue Id="SysProcsMozcRenderer" Root="HKLM" Key="SYSTEM\CurrentControlSet\Control\Terminal Server\SysProcs" Name="mozc_renderer.exe" Value="0" Action="write" Type="integer" />
++      <RegistryValue Id="SysProcsMozcConverter" Root="HKLM" Key="SYSTEM\CurrentControlSet\Control\Terminal Server\SysProcs" Name="mimizc_server.exe" Value="0" Action="write" Type="integer" />
++      <RegistryValue Id="SysProcsMozcRenderer" Root="HKLM" Key="SYSTEM\CurrentControlSet\Control\Terminal Server\SysProcs" Name="mimizc_renderer.exe" Value="0" Action="write" Type="integer" />
+     </Component>
+ 
+     <!--
+@@ -379,7 +379,7 @@
+       mozc_renderer.exe automatically after user logon.
+     -->
+     <Component Id="PrelaunchProcesses" Directory="TARGETDIR">
+-      <RegistryValue Id="RunBroker" Root="HKLM" Key="Software\Microsoft\Windows\CurrentVersion\Run" Name="Mozc Prelauncher" Action="write" Type="string" Value="&quot;[MozcDir]mozc_broker.exe&quot; --mode=prelaunch_processes" />
++      <RegistryValue Id="RunBroker" Root="HKLM" Key="Software\Microsoft\Windows\CurrentVersion\Run" Name="Mimizc Prelauncher" Action="write" Type="string" Value="&quot;[MozcDir]mimizc_broker.exe&quot; --mode=prelaunch_processes" />
+     </Component>
+   </Package>
+ </Wix>
+diff --git a/src/win32/tip/tip_edit_session.cc b/src/win32/tip/tip_edit_session.cc
+index 35ffb09..5e5577c 100644
+--- a/src/win32/tip/tip_edit_session.cc
++++ b/src/win32/tip/tip_edit_session.cc
+@@ -270,10 +270,11 @@ class AsyncSessionCommandEditSessionImpl final
+   AsyncSessionCommandEditSessionImpl(
+       wil::com_ptr_nothrow<TipTextService> text_service,
+       wil::com_ptr_nothrow<ITfContext> context,
+-      const SessionCommand& session_command)
++      const SessionCommand& session_command, uint32_t generation)
+       : text_service_(std::move(text_service)),
+         context_(std::move(context)),
+-        session_command_(session_command) {}
++        session_command_(session_command),
++        generation_(generation) {}
+ 
+   // The ITfEditSession interface method.
+   // This function is called back by the TSF thread manager when an edit
+@@ -285,6 +286,14 @@ class AsyncSessionCommandEditSessionImpl final
+     if (private_context == nullptr) {
+       return E_FAIL;
+     }
++    // A deferred edit may be granted after focus or candidates changed.
++    if (generation_ != 0) {
++      BOOL focused = FALSE;
++      if (FAILED(text_service_->GetThreadManager()->IsThreadFocus(&focused)) ||
++          !focused || generation_ != private_context->renderer_generation ||
++          private_context->renderer_focus != text_service_->GetThreadContext()->GetFocusRevision())
++        return S_FALSE;
++    }
+     if (!private_context->GetClient()->SendCommand(session_command_, &output)) {
+       return E_FAIL;
+     }
+@@ -296,12 +305,13 @@ class AsyncSessionCommandEditSessionImpl final
+   wil::com_ptr_nothrow<TipTextService> text_service_;
+   wil::com_ptr_nothrow<ITfContext> context_;
+   SessionCommand session_command_;
++  uint32_t generation_;
+ };
+ 
+ bool OnSessionCommandAsync(TipTextService* text_service, ITfContext* context,
+-                           const SessionCommand& session_command) {
++                           const SessionCommand& session_command, uint32_t generation = 0) {
+   auto edit_session = MakeComPtr<AsyncSessionCommandEditSessionImpl>(
+-      text_service, context, session_command);
++      text_service, context, session_command, generation);
+ 
+   HRESULT edit_session_result = S_OK;
+   const HRESULT hr = context->RequestEditSession(
+@@ -717,7 +727,10 @@ bool TipEditSession::OnOpenCloseChangedAsync(TipTextService* text_service) {
+ bool TipEditSession::OnRendererCallbackAsync(TipTextService* text_service,
+                                              ITfContext* context, WPARAM wparam,
+                                              LPARAM lparam) {
+-  const CommandType type = static_cast<CommandType>(wparam);
++  auto* source = text_service->GetPrivateContext(context);
++  if (!source || !source->renderer_generation ||
++      source->renderer_generation != (wparam >> 8)) return false;
++  const CommandType type = static_cast<CommandType>(wparam & 0xff);
+   switch (type) {
+     case SessionCommand::HIGHLIGHT_CANDIDATE:
+     case SessionCommand::SELECT_CANDIDATE: {
+@@ -736,7 +749,7 @@ bool TipEditSession::OnRendererCallbackAsync(TipTextService* text_service,
+       SessionCommand command;
+       command.set_type(type);
+       command.set_id(candidate_id);
+-      return OnSessionCommandAsync(text_service, context, command);
++      return OnSessionCommandAsync(text_service, context, command, source->renderer_generation);
+     }
+     default:
+       return false;
+diff --git a/src/win32/tip/tip_linguistic_alternates.cc b/src/win32/tip/tip_linguistic_alternates.cc
+index ddf965d..5d734b5 100644
+--- a/src/win32/tip/tip_linguistic_alternates.cc
++++ b/src/win32/tip/tip_linguistic_alternates.cc
+@@ -63,7 +63,7 @@ namespace {
+ constexpr std::wstring_view kSearchCandidateProviderName =
+     L"Google Japanese Input";
+ #else   // GOOGLE_JAPANESE_INPUT_BUILD
+-constexpr std::wstring_view kSearchCandidateProviderName = L"Mozc";
++constexpr std::wstring_view kSearchCandidateProviderName = L"Mimizc";
+ #endif  // GOOGLE_JAPANESE_INPUT_BUILD
+ 
+ }  // namespace
+diff --git a/src/win32/tip/tip_private_context.h b/src/win32/tip/tip_private_context.h
+index 13f3b8d..4e70c85 100644
+--- a/src/win32/tip/tip_private_context.h
++++ b/src/win32/tip/tip_private_context.h
+@@ -32,6 +32,7 @@
+ 
+ #include <windows.h>
+ 
++#include <cstdint>
+ #include <memory>
+ 
+ #include "client/client_interface.h"
+@@ -62,6 +63,8 @@ class TipPrivateContext {
+   TipUiElementManager* GetUiElementManager();
+   VKBackBasedDeleter* GetDeleter();
+ 
++  uint32_t renderer_generation = 0;
++  int32_t renderer_focus = -1;
+   const commands::Output& last_output() const;
+   commands::Output* mutable_last_output();
+   const VirtualKey& last_down_key() const;
+diff --git a/src/win32/tip/tip_resource.rc b/src/win32/tip/tip_resource.rc
+index 2276d70..1e2d05f 100644
+--- a/src/win32/tip/tip_resource.rc
++++ b/src/win32/tip/tip_resource.rc
+@@ -71,14 +71,14 @@ END
+     #if defined(GOOGLE_JAPANESE_INPUT_BUILD)
+       #define MOZC_RES_INTERNAL_NAME "GoogleIMEJaTIP64Arm"
+     #elif defined(MOZC_BUILD)
+-      #define MOZC_RES_INTERNAL_NAME "mozc_tip64Arm"
++      #define MOZC_RES_INTERNAL_NAME "mimizc_tip64Arm"
+     #endif
+   #endif
+   #ifndef MOZC_RES_ORIGINAL_FILENAME
+     #if defined(GOOGLE_JAPANESE_INPUT_BUILD)
+       #define MOZC_RES_ORIGINAL_FILENAME "GoogleIMEJaTIP64Arm.dll"
+     #elif defined(MOZC_BUILD)
+-      #define MOZC_RES_ORIGINAL_FILENAME "mozc_tip64arm.dll"
++      #define MOZC_RES_ORIGINAL_FILENAME "mimizc_tip64arm.dll"
+     #endif
+   #endif
+ #elif defined(_WIN64)
+@@ -86,14 +86,14 @@ END
+     #if defined(GOOGLE_JAPANESE_INPUT_BUILD)
+       #define MOZC_RES_INTERNAL_NAME "GoogleIMEJaTIP64"
+     #elif defined(MOZC_BUILD)
+-      #define MOZC_RES_INTERNAL_NAME "mozc_tip64"
++      #define MOZC_RES_INTERNAL_NAME "mimizc_tip64"
+     #endif
+   #endif
+   #ifndef MOZC_RES_ORIGINAL_FILENAME
+     #if defined(GOOGLE_JAPANESE_INPUT_BUILD)
+       #define MOZC_RES_ORIGINAL_FILENAME "GoogleIMEJaTIP64.dll"
+     #elif defined(MOZC_BUILD)
+-      #define MOZC_RES_ORIGINAL_FILENAME "mozc_tip64.dll"
++      #define MOZC_RES_ORIGINAL_FILENAME "mimizc_tip64.dll"
+     #endif
+   #endif
+ #else
+@@ -101,14 +101,14 @@ END
+     #if defined(GOOGLE_JAPANESE_INPUT_BUILD)
+       #define MOZC_RES_INTERNAL_NAME "GoogleIMEJaTIP32"
+     #elif defined(MOZC_BUILD)
+-      #define MOZC_RES_INTERNAL_NAME "mozc_tip32"
++      #define MOZC_RES_INTERNAL_NAME "mimizc_tip32"
+     #endif
+   #endif
+   #ifndef MOZC_RES_ORIGINAL_FILENAME
+     #if defined(GOOGLE_JAPANESE_INPUT_BUILD)
+       #define MOZC_RES_ORIGINAL_FILENAME "GoogleIMEJaTIP32.dll"
+     #elif defined(MOZC_BUILD)
+-      #define MOZC_RES_ORIGINAL_FILENAME "mozc_tip32.dll"
++      #define MOZC_RES_ORIGINAL_FILENAME "mimizc_tip32.dll"
+     #endif
+   #endif
+ #endif
+@@ -116,7 +116,7 @@ END
+   #if defined(GOOGLE_JAPANESE_INPUT_BUILD)
+     #define MOZC_RES_FILE_DESCRIPTION "Google 日本語入力 TIP モジュール"
+   #elif defined(MOZC_BUILD)
+-    #define MOZC_RES_FILE_DESCRIPTION "Mozc TIP Module"
++    #define MOZC_RES_FILE_DESCRIPTION "Mimizc TIP Module"
+   #endif
+ #endif
+ #ifndef MOZC_RES_FILETYPE
+@@ -138,8 +138,8 @@ BEGIN
+     IDS_IME_DISPLAYNAME     "Google 日本語入力"
+     IDS_TEXTSERVICE_DISPLAYNAME_SYNONYM  "Google 日本語入力"
+ #else
+-    IDS_IME_DISPLAYNAME     "Mozc"
+-    IDS_TEXTSERVICE_DISPLAYNAME_SYNONYM  "Mozc"
++    IDS_IME_DISPLAYNAME     "Mimizc"
++    IDS_TEXTSERVICE_DISPLAYNAME_SYNONYM  "Mimizc"
+ #endif
+     IDS_WIN8_TRAY_ITEM      "右クリックで IME のオプションを表示します"
+     IDS_DIRECT              "直接入力"
+@@ -151,7 +151,7 @@ BEGIN
+ #if defined(GOOGLE_JAPANESE_INPUT_BUILD)
+     IDS_ABOUT               "Google 日本語入力について"
+ #else
+-    IDS_ABOUT               "Mozc について"
++    IDS_ABOUT               "Mimizc について"
+ #endif
+     IDS_FULL_KATAKANA       "全角カタカナ"
+     IDS_HALF_ALPHANUMERIC   "半角英数"
+@@ -165,10 +165,10 @@ BEGIN
+     IDS_CANDIDATE_WINDOW             "Google 日本語入力 候補ウィンドウ"
+     IDS_INDICATOR_WINDOW             "Google 日本語入力 インジケータ ウィンドウ"
+ #else
+-    IDS_UNOBSERVABLE_SUGGEST_WINDOW  "Mozc サジェストウィンドウ"
+-    IDS_OBSERVABLE_SUGGEST_WINDOW    "Mozc サジェスト候補ウィンドウ"
+-    IDS_CANDIDATE_WINDOW             "Mozc 候補ウィンドウ"
+-    IDS_INDICATOR_WINDOW             "Mozc インジケータ ウィンドウ"
++    IDS_UNOBSERVABLE_SUGGEST_WINDOW  "Mimizc サジェストウィンドウ"
++    IDS_OBSERVABLE_SUGGEST_WINDOW    "Mimizc サジェスト候補ウィンドウ"
++    IDS_CANDIDATE_WINDOW             "Mimizc 候補ウィンドウ"
++    IDS_INDICATOR_WINDOW             "Mimizc インジケータ ウィンドウ"
+ #endif
+ END
+ 
+@@ -178,8 +178,8 @@ BEGIN
+     IDS_IME_DISPLAYNAME     "Google Japanese Input"
+     IDS_TEXTSERVICE_DISPLAYNAME_SYNONYM  "Google Japanese Input"
+ #else
+-    IDS_IME_DISPLAYNAME     "Mozc"
+-    IDS_TEXTSERVICE_DISPLAYNAME_SYNONYM  "Mozc"
++    IDS_IME_DISPLAYNAME     "Mimizc"
++    IDS_TEXTSERVICE_DISPLAYNAME_SYNONYM  "Mimizc"
+ #endif
+     IDS_WIN8_TRAY_ITEM      "Right click to show IME options"
+     IDS_DIRECT              "Direct Input"
+@@ -191,7 +191,7 @@ BEGIN
+ #if defined(GOOGLE_JAPANESE_INPUT_BUILD)
+     IDS_ABOUT               "About Google Japanese Input"
+ #else
+-    IDS_ABOUT               "About Mozc"
++    IDS_ABOUT               "About Mimizc"
+ #endif
+     IDS_FULL_KATAKANA       "Full-width Katakana"
+     IDS_HALF_ALPHANUMERIC   "Half-width Alphanumeric"
+@@ -204,9 +204,9 @@ BEGIN
+     IDS_OBSERVABLE_SUGGEST_WINDOW    "Google Japanese Input Suggestion Candidate Window"
+     IDS_CANDIDATE_WINDOW             "Google Japanese Input Candidate Window"
+ #else
+-    IDS_UNOBSERVABLE_SUGGEST_WINDOW  "Mozc Suggestion Window"
+-    IDS_OBSERVABLE_SUGGEST_WINDOW    "Mozc Suggestion Candidate Window"
+-    IDS_CANDIDATE_WINDOW             "Mozc Candidate Window"
++    IDS_UNOBSERVABLE_SUGGEST_WINDOW  "Mimizc Suggestion Window"
++    IDS_OBSERVABLE_SUGGEST_WINDOW    "Mimizc Suggestion Candidate Window"
++    IDS_CANDIDATE_WINDOW             "Mimizc Candidate Window"
+ #endif
+ END
+ 
+diff --git a/src/win32/tip/tip_search_candidate_provider.cc b/src/win32/tip/tip_search_candidate_provider.cc
+index b08cce1..c4bfed8 100644
+--- a/src/win32/tip/tip_search_candidate_provider.cc
++++ b/src/win32/tip/tip_search_candidate_provider.cc
+@@ -62,7 +62,7 @@ namespace {
+ constexpr std::wstring_view kSearchCandidateProviderName =
+     L"Google Japanese Input";
+ #else   // GOOGLE_JAPANESE_INPUT_BUILD
+-constexpr std::wstring_view kSearchCandidateProviderName = L"Mozc";
++constexpr std::wstring_view kSearchCandidateProviderName = L"Mimizc";
+ #endif  // GOOGLE_JAPANESE_INPUT_BUILD
+ 
+ }  // namespace
+diff --git a/src/win32/tip/tip_text_service.cc b/src/win32/tip/tip_text_service.cc
+index 23c62a9..8b41554 100644
+--- a/src/win32/tip/tip_text_service.cc
++++ b/src/win32/tip/tip_text_service.cc
+@@ -754,6 +754,7 @@ class TipTextServiceImpl
+     return S_OK;
+   }
+   STDMETHODIMP OnKillThreadFocus() override {
++    GetThreadContext()->IncrementFocusRevision();
+     // See the comment in OnSetThreadFocus().
+     TipUiHandler::OnFocusChange(this, nullptr);
+     return S_OK;
+diff --git a/src/win32/tip/tip_ui_handler_conventional.cc b/src/win32/tip/tip_ui_handler_conventional.cc
+index abcdf6c..9fd957c 100644
+--- a/src/win32/tip/tip_ui_handler_conventional.cc
++++ b/src/win32/tip/tip_ui_handler_conventional.cc
+@@ -329,6 +329,12 @@ void UpdateCommand(TipTextService* text_service, ITfContext* context,
+ 
+   TipPrivateContext* private_context = text_service->GetPrivateContext(context);
+   if (private_context != nullptr) {
++    // Keep the token within a 32-bit WPARAM even for WOW64 clients.
++    static thread_local uint32_t serial = 0;
++    serial = (serial % 0xffffffu) + 1;
++    private_context->renderer_generation = serial;
++    private_context->renderer_focus = text_service->GetThreadContext()->GetFocusRevision();
++    command->set_mimizc_generation(serial);
+     *command->mutable_output() = private_context->last_output();
+     private_context->GetUiElementManager()->OnUpdate(text_service, context);
+   }

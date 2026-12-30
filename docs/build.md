@@ -1,5 +1,7 @@
 # Phase 0 ビルド調査と Phase 1 の実行手順
 
+現在の Mimizc の手順と結果は [ビルドと検証](mimizc.md) を参照。以下は上流調査時点の記録。
+
 [上流基準と配布条件](upstream.md) · [アーキテクチャ](architecture.md)
 
 ## 実施結果

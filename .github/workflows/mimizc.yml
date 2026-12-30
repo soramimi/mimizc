@@ -1,0 +1,111 @@
+name: Mimizc
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-26.04, windows-2025]
+        variant: [baseline, mimizc]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 180
+    env:
+      ANDROID_NDK_HOME: ''
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.14'
+      - name: Prepare pinned sources
+        run: python tools/prepare.py ${{ matrix.variant == 'baseline' && '--baseline' || (runner.os == 'Linux' && '--fcitx5' || '') }}
+      - name: Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libibus-1.0-dev qt6-base-dev qt6-qpa-plugins xvfb xauth fonts-noto-cjk libfcitx5core-dev fcitx5-modules-dev libxkbcommon-dev gettext dpkg-dev
+          bash tests/run.sh
+      - name: Windows dependencies
+        if: runner.os == 'Windows'
+        working-directory: build/mozc/src
+        run: python build_tools/update_deps.py
+      - name: Qt for Windows
+        if: runner.os == 'Windows'
+        working-directory: build/mozc/src
+        run: python build_tools/build_qt.py --release --target_arch=x64 --confirm_license
+      - name: Build package
+        working-directory: build/mozc/src
+        run: bazelisk build package --config release_build
+      - name: Fcitx5 and Debian package
+        if: runner.os == 'Linux' && matrix.variant == 'mimizc'
+        run: |
+          (cd build/mozc/src && bazelisk build --config release_build --//unix/fcitx5:use_server=true //unix/fcitx5:fcitx5-mozc.so)
+          python tools/deb.py --fcitx5
+          dpkg-deb --info dist/mimizc.deb
+          dpkg-deb --contents dist/mimizc.deb
+      - name: Test conversion, session, IPC, config and dictionary
+        working-directory: build/mozc/src
+        run: >-
+          bazelisk test --config release_build --test_output=errors --build_event_json_file=core.jsonl
+          //converter:converter_test //session:session_test //session:session_handler_test
+          //renderer:renderer_client_test //renderer:renderer_server_test
+          //config:config_handler_test //client/user_dictionary:user_dictionary_storage_test
+          //client/user_dictionary:user_dictionary_importer_test
+      - name: Test IBus and compile Qt
+        if: runner.os == 'Linux'
+        working-directory: build/mozc/src
+        run: >-
+          bazelisk test --config release_build --test_output=errors --build_event_json_file=platform.jsonl
+          //unix/ibus:ibus_mozc_test //unix/ibus:ibus_config_test
+          //unix/ibus:candidate_window_handler_test //renderer/qt:qt_build_test
+      - name: Test TSF and Win32
+        if: runner.os == 'Windows'
+        working-directory: build/mozc/src
+        run: >-
+          bazelisk test --config release_build --test_output=errors --build_event_json_file=platform.jsonl
+          //win32/tip:tip_candidate_list_test //win32/tip:tip_input_mode_manager_test
+          //renderer/win32:win32_renderer_util_test
+      - name: Save test records
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: logs-${{ matrix.os }}-${{ matrix.variant }}
+          path: build/mozc/src/*.jsonl
+      - name: Save build
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: ${{ matrix.variant }}-${{ matrix.os }}
+          if-no-files-found: error
+          path: |
+            dist/mimizc.deb
+            build/mozc/src/bazel-bin/unix/mozc.zip
+            build/mozc/src/bazel-bin/win32/installer/Mozc64.msi
+
+  linux-integration:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ibus libibus-1.0-dev qt6-base-dev qt6-qpa-plugins xvfb xauth x11-utils fonts-noto-cjk fcitx5 fcitx5-modules-dev libfcitx5core-dev libxkbcommon-dev gettext dpkg-dev python3-gi libxtst-dev weston dbus-x11
+      - name: Build isolated debug package
+        run: |
+          python3 tools/prepare.py --fcitx5
+          (cd build/mozc/src && bazelisk build -c dbg package //unix/fcitx5:fcitx5-mozc.so)
+          python3 tools/deb.py --fcitx5
+      - name: Exercise conversion with private profiles and session buses
+        run: |
+          bash tests/ibus.sh
+          bash tests/fcitx5.sh
