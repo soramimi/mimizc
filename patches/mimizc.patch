@@ -1645,3 +1645,27 @@ index d457b92..ac36cbd 100644
    product_image_ =
        std::make_unique<QImage>(QLatin1String(":/product_logo.png"));
  }
+diff --git a/src/win32/tip/tip_input_mode_manager_test.cc b/src/win32/tip/tip_input_mode_manager_test.cc
+index 39b7c6d..c9e6976 100644
+--- a/src/win32/tip/tip_input_mode_manager_test.cc
++++ b/src/win32/tip/tip_input_mode_manager_test.cc
+@@ -271,4 +271,19 @@ TEST(TipInputModeManagerTest, ChangeInputScope) {
+ }
+ 
++TEST(TipInputModeManagerTest, MimizcDisabledKeepsWindowsFocusState) {
++  for (const auto config : {GetGlobalMode(), GetThreadLocalMode()}) {
++    TipInputModeManager manager(config);
++    manager.OnInitialize(false, kNativeHiragana);
++    manager.OnReceiveCommand(true, commands::HIRAGANA, commands::HIRAGANA);
++    manager.OnSetFocus(false, kNativeHiragana, {});
++    EXPECT_FALSE(manager.GetEffectiveOpenClose());
++    manager.OnChangeOpenClose(true);
++    EXPECT_TRUE(manager.GetEffectiveOpenClose());
++    manager.OnSetFocus(true, kNativeHiragana, {IS_PASSWORD});
++    EXPECT_TRUE(manager.GetTsfOpenClose());
++    EXPECT_FALSE(manager.GetEffectiveOpenClose());
++  }
++}
++
+ TEST(TipInputModeManagerTest, HonorOpenCloseModeFromApps_Issue8661096) {
+   TipInputModeManager input_mode_manager(GetGlobalMode());
