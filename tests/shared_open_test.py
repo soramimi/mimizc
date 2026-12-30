@@ -19,4 +19,15 @@ for owner, peer in [(x64, x86), (x86, x64)]:
             process.stdin.close()
         assert process.wait(timeout=10) == 0
     subprocess.run([peer, name, "empty"], check=True, timeout=10)
-print("PASS x86/x64 initial state, concurrent updates, isolation and last close")
+with subprocess.Popen([x64, name, "owner"], stdin=subprocess.PIPE,
+                      stdout=subprocess.PIPE, text=True) as owner:
+    assert owner.stdout.readline().strip() == "ready"
+    with subprocess.Popen([x86, name, "survivor"], stdin=subprocess.PIPE,
+                          stdout=subprocess.PIPE, text=True) as peer:
+        assert peer.stdout.readline().strip() == "ready"
+        owner.stdin.close()
+        assert owner.wait(timeout=10) == 0
+        peer.stdin.close()
+        assert peer.wait(timeout=10) == 0
+subprocess.run([x64, name, "empty"], check=True, timeout=10)
+print("PASS x86/x64 initial state, concurrent updates, isolation, owner exit and last close")

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <optional>
@@ -51,6 +52,32 @@ struct InputControl {
 };
 
 enum class OpenEvent { Focus, KeyCommand, External };
+
+// Bound to a TIP thread, never shared between input contexts. Delayed work
+// carries a focus revision, not a copy of the shared open value.
+class FocusSync {
+ public:
+  bool pending() const { return state_ == Pending; }
+  bool deferred() const { return state_ == Deferred; }
+  void Move(int32_t revision) {
+    revision_ = revision;
+    state_ = Pending;
+  }
+  bool Begin(int32_t revision, bool composing) {
+    if (revision != revision_ || !pending()) return false;
+    state_ = composing ? Deferred : Complete;
+    return !composing;
+  }
+  bool Resume(int32_t revision) {
+    if (revision != revision_ || !deferred()) return false;
+    state_ = Pending;
+    return true;
+  }
+
+ private:
+  enum State { Pending, Deferred, Complete } state_ = Pending;
+  int32_t revision_ = 0;
+};
 
 struct OpenDecision {
   bool effective;

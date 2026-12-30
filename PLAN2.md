@@ -12,7 +12,8 @@ P0 は次の機能が依存する基盤、P1 は通常利用に必要な検証�
   - MSVC で tests/shared_open_test.cc を build/shared_open_x86.exe と build/shared_open_x64.exe にビルド（/std:c++20 /EHsc /Isrc、advapi32.lib）。python tests/shared_open_test.py で両方向の初期値・同時 2 万更新・別名の分離・最終クローズ後の消滅を確認。
 - [x] P0-4　明示操作の反映、フォーカス取得時の同期、最初のキーの処理を接続する。
   - キーボードで開閉が変化した処理と明示的な言語バー操作を対象にした。tip_input_mode_manager_test の通常欄・URL 欄・外部変更試験、両 TIP と broker のビルドが成功。実際の最初のキーの確認は P1-1 で行う。
-- [ ] P0-5　未確定文字列、遅延通知、共有先の停止を扱い、入力継続を確認する。
+- [x] P0-5　未確定文字列、遅延通知、共有先の停止を扱い、入力継続を確認する。
+  - 未確定時は TSF の実コンポジションを確認し、終了通知後に再読込。MSVC 単体試験、共有元終了後の x86 継続、両 TIP ビルド、Bazel の tip_input_mode_manager_test・tip_candidate_list_test・tip_surrounding_text_test 合格。
 - [ ] P1-1　アプリ・権限・ログオンをまたぐ試験を行い、動作範囲を記録する。
 - [ ] P2-1　ひらがな・カタカナ等の入力モード共有は、オン・オフ共有の安定後に別途判断する。
 

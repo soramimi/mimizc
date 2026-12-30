@@ -4,6 +4,16 @@
 
 int main() {
   using namespace mimizc;
+  FocusSync sync;
+  assert(!sync.Begin(0, true) && sync.deferred());
+  sync.Move(1);
+  assert(!sync.Resume(0) && !sync.Begin(0, false));
+  assert(!sync.Begin(1, true) && !sync.pending());
+  assert(sync.Resume(1) && sync.pending());
+  assert(!sync.Resume(1) && sync.Begin(1, false));
+  assert(!sync.Begin(1, false));  // duplicate completion
+  sync.Move(2);
+  assert(sync.Begin(2, false));
   assert(InputControl::Parse("\xef\xbb\xbfversion=1\r\nunified=true\r\n").unified);
   for (auto invalid : {"", "unified=true", "version=2\nunified=true",
                        "version=1\nunified=false", "version=1\nunified=yes",
@@ -11,6 +21,8 @@ int main() {
     assert(!InputControl::Parse(invalid).unified);
   }
   for (bool on : {false, true}) {
+    auto held = DecideOpen(OpenEvent::Focus, true, true, true, !on, on, !on);
+    assert(held.defer && held.effective == on && !held.publish && !held.set_windows);
     auto focus = DecideOpen(OpenEvent::Focus, true, true, false, !on, !on, on);
     assert(focus.effective == on && focus.set_windows && !focus.publish);
     auto init = DecideOpen(OpenEvent::Focus, true, true, false, on, on, {});

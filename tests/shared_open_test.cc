@@ -17,6 +17,20 @@ int wmain(int argc, wchar_t** argv) {
     std::getline(std::cin, line);
     assert(SharedOpen::Value(state.Read()) == false);
     assert((static_cast<uint32_t>(state.Read()) >> 1) == 20002);
+  } else if (mode == L"owner") {
+    assert(state.Publish(true, true));
+    std::cout << "ready" << std::endl;
+    std::string line;
+    std::getline(std::cin, line);
+  } else if (mode == L"survivor") {
+    const auto snapshot = state.Read();
+    assert(SharedOpen::Value(snapshot) == true);
+    std::cout << "ready" << std::endl;
+    std::string line;
+    std::getline(std::cin, line);
+    assert(state.Read() == snapshot);
+    assert(state.Publish(false));
+    assert(SharedOpen::Value(state.Read()) == false);
   } else if (mode == L"write") {
     for (int i = 0; i < 10000; ++i)
       if (!state.Publish(i % 2 == 0)) return 3;

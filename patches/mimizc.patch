@@ -1701,7 +1701,7 @@ index 17e6c24..922cd0c 100644
          "//protocol:commands_cc_proto",
          "//testing:gunit_main",
 diff --git a/src/win32/tip/tip_edit_session.cc b/src/win32/tip/tip_edit_session.cc
-index 5e5577c..a9d360f 100644
+index 5e5577c..bcc02c7 100644
 --- a/src/win32/tip/tip_edit_session.cc
 +++ b/src/win32/tip/tip_edit_session.cc
 @@ -123,7 +123,40 @@ bool OnLayoutChangedAsyncImpl(TipTextService* text_service,
@@ -1779,15 +1779,27 @@ index 5e5577c..a9d360f 100644
 -    TipThreadContext* thread_context = text_service_->GetThreadContext();
      DWORD system_input_mode = 0;
      if (!TipStatus::GetInputModeConversion(
-@@ -153,7 +192,31 @@ class AsyncSetFocusEditSessionImpl final
+@@ -153,7 +192,45 @@ class AsyncSetFocusEditSessionImpl final
        return E_FAIL;
      }
 +    bool open = TipStatus::IsOpen(thread_manager);
 +    bool changed = false;
 +    if (thread_context->unified()) {
 +      if (!IsCurrentFocus(text_service_.get(), context_.get(), revision_)) return S_OK;
-+      thread_context->MarkSynced();
-+      if (scopes_known && CanShare(context_.get(), input_scopes)) {
++      const bool eligible = scopes_known && CanShare(context_.get(), input_scopes);
++      const bool composing = eligible &&
++          TipCompositionUtil::GetComposition(context_.get(), read_cookie) != nullptr;
++      if (!thread_context->sync().Begin(revision_, composing)) {
++        if (composing && IsCurrentFocus(text_service_.get(), context_.get(), revision_)) {
++          // Keep the active composition usable even when Windows reports OFF.
++          auto* manager = thread_context->GetInputModeManager();
++          manager->OnSetFocus(open, system_input_mode, input_scopes);
++          manager->KeepCompositionOpen();
++          TipEditSessionImpl::UpdateUI(text_service_.get(), context_.get(), read_cookie);
++        }
++        return S_OK;
++      }
++      if (eligible) {
 +        auto& shared = thread_context->shared_open();
 +        auto desired = mimizc::SharedOpen::Value(shared.Read());
 +        auto decision = mimizc::DecideOpen(mimizc::OpenEvent::Focus, true, true,
@@ -1798,7 +1810,9 @@ index 5e5577c..a9d360f 100644
 +          decision = mimizc::DecideOpen(mimizc::OpenEvent::Focus, true, true,
 +                                        false, open, open, desired);
 +        }
-+        if (decision.set_windows && TipStatus::SetIMEOpen(
++        if (decision.set_windows &&
++            IsCurrentFocus(text_service_.get(), context_.get(), revision_) &&
++            TipStatus::SetIMEOpen(
 +                thread_manager, text_service_->GetClientID(), decision.effective)) {
 +          changed = true;
 +          open = TipStatus::IsOpen(thread_manager);
@@ -1813,13 +1827,13 @@ index 5e5577c..a9d360f 100644
 +    if (changed || action == TipInputModeManager::kUpdateUI) {
        TipEditSessionImpl::UpdateUI(text_service_.get(), context_.get(),
                                     read_cookie);
-@@ -165,4 +228,5 @@ class AsyncSetFocusEditSessionImpl final
+@@ -165,4 +242,5 @@ class AsyncSetFocusEditSessionImpl final
    wil::com_ptr_nothrow<TipTextService> text_service_;
    wil::com_ptr_nothrow<ITfContext> context_;
 +  const int32_t revision_;
  };
  
-@@ -190,5 +254,6 @@ class AsyncSwitchInputModeEditSessionImpl final
+@@ -190,5 +268,6 @@ class AsyncSwitchInputModeEditSessionImpl final
          context_(std::move(context)),
          open_(open),
 -        native_mode_(native_mode) {}
@@ -1827,7 +1841,7 @@ index 5e5577c..a9d360f 100644
 +        revision_(text_service_->GetThreadContext()->GetFocusRevision()) {}
  
    // The ITfEditSession interface method.
-@@ -239,6 +304,9 @@ class AsyncSwitchInputModeEditSessionImpl final
+@@ -239,6 +318,9 @@ class AsyncSwitchInputModeEditSessionImpl final
        }
      }
 -    return TipEditSessionImpl::UpdateContext(
@@ -1838,13 +1852,13 @@ index 5e5577c..a9d360f 100644
 +    return result;
    }
  
-@@ -248,4 +316,5 @@ class AsyncSwitchInputModeEditSessionImpl final
+@@ -248,4 +330,5 @@ class AsyncSwitchInputModeEditSessionImpl final
    bool open_;
    uint32_t native_mode_;
 +  const int32_t revision_;
  };
  
-@@ -472,8 +541,11 @@ class SyncEditSessionImpl final : public TipComImplements<ITfEditSession> {
+@@ -472,8 +555,11 @@ class SyncEditSessionImpl final : public TipComImplements<ITfEditSession> {
   public:
    SyncEditSessionImpl(wil::com_ptr_nothrow<TipTextService> text_service,
 -                      wil::com_ptr_nothrow<ITfContext> context, Output output)
@@ -1858,7 +1872,7 @@ index 5e5577c..a9d360f 100644
 +        revision_(text_service_->GetThreadContext()->GetFocusRevision()) {}
  
    // The ITfEditSession interface method.
-@@ -481,6 +553,9 @@ class SyncEditSessionImpl final : public TipComImplements<ITfEditSession> {
+@@ -481,6 +567,9 @@ class SyncEditSessionImpl final : public TipComImplements<ITfEditSession> {
    // request is granted.
    STDMETHODIMP DoEditSession(TfEditCookie write_cookie) override {
 -    return TipEditSessionImpl::UpdateContext(
@@ -1869,14 +1883,14 @@ index 5e5577c..a9d360f 100644
 +    return result;
    }
  
-@@ -489,4 +564,6 @@ class SyncEditSessionImpl final : public TipComImplements<ITfEditSession> {
+@@ -489,4 +578,6 @@ class SyncEditSessionImpl final : public TipComImplements<ITfEditSession> {
    wil::com_ptr_nothrow<ITfContext> context_;
    Output output_;
 +  const bool keyboard_switch_;
 +  const int32_t revision_;
  };
  
-@@ -498,5 +575,6 @@ enum EditSessionMode {
+@@ -498,5 +589,6 @@ enum EditSessionMode {
  
  bool OnOutputReceivedImpl(TipTextService* text_service, ITfContext* context,
 -                          Output new_output, EditSessionMode mode) {
@@ -1884,14 +1898,14 @@ index 5e5577c..a9d360f 100644
 +                          bool keyboard_switch = false) {
    if (new_output.has_callback() &&
        new_output.callback().has_session_command() &&
-@@ -516,5 +594,5 @@ bool OnOutputReceivedImpl(TipTextService* text_service, ITfContext* context,
+@@ -516,5 +608,5 @@ bool OnOutputReceivedImpl(TipTextService* text_service, ITfContext* context,
  
    auto edit_session = MakeComPtr<SyncEditSessionImpl>(text_service, context,
 -                                                      std::move(new_output));
 +                                                      std::move(new_output), keyboard_switch);
  
    TipThreadContext* thread_context = text_service->GetThreadContext();
-@@ -628,9 +706,17 @@ class AsyncSetTextEditSessionImpl final
+@@ -628,9 +720,32 @@ class AsyncSetTextEditSessionImpl final
  }  // namespace
  
 +void TipEditSession::SyncBeforeKey(TipTextService* service, ITfContext* context) {
@@ -1900,6 +1914,21 @@ index 5e5577c..a9d360f 100644
 +  HRESULT result = E_FAIL;
 +  context->RequestEditSession(service->GetClientID(), request.get(),
 +                              TF_ES_SYNC | TF_ES_READ, &result);
++}
++
++void TipEditSession::ResumeAfterComposition(TipTextService* service,
++                                            ITfContext* context) {
++  auto* thread = service->GetThreadContext();
++  if (!thread || !thread->unified() || !thread->sync().deferred()) return;
++  const int32_t revision = thread->GetFocusRevision();
++  if (!IsCurrentFocus(service, context, revision) ||
++      !thread->sync().Resume(revision)) return;
++  // OnEndEdit is read-only. If the async request is refused, the next
++  // SyncBeforeKey will still see the pending revision.
++  auto request = MakeComPtr<AsyncSetFocusEditSessionImpl>(service, context);
++  HRESULT result = E_FAIL;
++  context->RequestEditSession(service->GetClientID(), request.get(),
++                              TF_ES_ASYNC | TF_ES_READ, &result);
 +}
 +
  bool TipEditSession::OnOutputReceivedSync(TipTextService* text_service,
@@ -1911,11 +1940,21 @@ index 5e5577c..a9d360f 100644
 +                              kSync, keyboard_switch);
  }
  
+@@ -707,4 +822,9 @@ bool TipEditSession::OnModeChangedAsync(TipTextService* text_service) {
+ 
+ bool TipEditSession::OnOpenCloseChangedAsync(TipTextService* text_service) {
++  auto* thread = text_service->GetThreadContext();
++  if (!thread || (thread->unified() && thread->sync().deferred())) {
++    // Read the current Windows state when the composition ends.
++    return true;
++  }
+   wil::com_ptr_nothrow<ITfDocumentMgr> document_manager;
+   if (FAILED(text_service->GetThreadManager()->GetFocus(&document_manager))) {
 diff --git a/src/win32/tip/tip_edit_session.h b/src/win32/tip/tip_edit_session.h
-index 640c769..064abb6 100644
+index 640c769..e79a7cd 100644
 --- a/src/win32/tip/tip_edit_session.h
 +++ b/src/win32/tip/tip_edit_session.h
-@@ -57,5 +57,8 @@ class TipEditSession {
+@@ -57,5 +57,9 @@ class TipEditSession {
    static bool OnOutputReceivedSync(TipTextService* text_service,
                                     ITfContext* context,
 -                                   commands::Output new_output);
@@ -1923,10 +1962,39 @@ index 640c769..064abb6 100644
 +                                   bool keyboard_switch = false);
 +
 +  static void SyncBeforeKey(TipTextService* text_service, ITfContext* context);
++  static void ResumeAfterComposition(TipTextService* service, ITfContext* context);
  
    // Begins an async edit session with |new_output| to update the context.
+diff --git a/src/win32/tip/tip_edit_session_impl.cc b/src/win32/tip/tip_edit_session_impl.cc
+index 4c05487..c5246bf 100644
+--- a/src/win32/tip/tip_edit_session_impl.cc
++++ b/src/win32/tip/tip_edit_session_impl.cc
+@@ -520,5 +520,5 @@ HRESULT OnEndEditImpl(TipTextService* text_service, ITfContext* context,
+       TipCompositionUtil::GetComposition(context, write_cookie);
+   if (!composition) {
+-    // Nothing to do.
++    TipEditSession::ResumeAfterComposition(text_service, context);
+     return S_OK;
+   }
+@@ -633,4 +633,5 @@ HRESULT TipEditSessionImpl::OnCompositionTerminated(
+   const HRESULT result = DoEditSessionAfterComposition(text_service, context,
+                                                        write_cookie, output);
++  if (SUCCEEDED(result)) TipEditSession::ResumeAfterComposition(text_service, context);
+   UpdateUI(text_service, context, write_cookie);
+   return result;
+diff --git a/src/win32/tip/tip_input_mode_manager.h b/src/win32/tip/tip_input_mode_manager.h
+index c343c9a..856ea04 100644
+--- a/src/win32/tip/tip_input_mode_manager.h
++++ b/src/win32/tip/tip_input_mode_manager.h
+@@ -111,4 +111,6 @@ class TipInputModeManager : public TipInputModeManagerImpl {
+                     absl::Span<const InputScope> input_scopes);
+   Action OnChangeOpenClose(bool new_open_close_mode);
++  // A live composition retains its effective state until the edit finishes.
++  void KeepCompositionOpen() { mozc_state_.open_close = true; }
+   Action OnChangeConversionMode(DWORD new_conversion_mode);
+   Action OnChangeInputScope(absl::Span<const InputScope> input_scopes);
 diff --git a/src/win32/tip/tip_input_mode_manager_test.cc b/src/win32/tip/tip_input_mode_manager_test.cc
-index 39b7c6d..2c0b25e 100644
+index 39b7c6d..083c72d 100644
 --- a/src/win32/tip/tip_input_mode_manager_test.cc
 +++ b/src/win32/tip/tip_input_mode_manager_test.cc
 @@ -29,4 +29,5 @@
@@ -1935,9 +2003,27 @@ index 39b7c6d..2c0b25e 100644
 +#include "mimizc/input_control.h"
  
  #include <inputscope.h>
-@@ -271,4 +272,37 @@ TEST(TipInputModeManagerTest, ChangeInputScope) {
+@@ -271,4 +272,55 @@ TEST(TipInputModeManagerTest, ChangeInputScope) {
  }
  
++TEST(TipInputModeManagerTest, MimizcCompositionDefersAndReadsLatest) {
++  TipInputModeManager manager(GetThreadLocalMode());
++  mimizc::FocusSync sync;
++  manager.OnInitialize(true, kNativeHiragana);
++  sync.Move(1);
++  ASSERT_FALSE(sync.Begin(1, true));
++  manager.OnSetFocus(false, kNativeHiragana, {});
++  manager.KeepCompositionOpen();
++  EXPECT_TRUE(manager.GetEffectiveOpenClose());
++  EXPECT_FALSE(manager.GetTsfOpenClose());
++  EXPECT_FALSE(sync.Resume(0));
++  ASSERT_TRUE(sync.Resume(1));
++  ASSERT_TRUE(sync.Begin(1, false));
++  manager.OnSetFocus(false, kNativeHiragana, {});
++  EXPECT_FALSE(manager.GetEffectiveOpenClose());
++  EXPECT_FALSE(sync.Begin(1, false));
++}
++
 +TEST(TipInputModeManagerTest, MimizcRestoresOnFocusButHonorsLocalRequests) {
 +  for (bool desired : {false, true}) {
 +    TipInputModeManager manager(GetThreadLocalMode());
@@ -2017,7 +2103,7 @@ index 8b41554..8cdd2bc 100644
        return TipStatus::SetIMEOpen(thread_mgr_.get(), client_id_, false)
                   ? S_OK
 diff --git a/src/win32/tip/tip_thread_context.cc b/src/win32/tip/tip_thread_context.cc
-index a4e03c5..68c1e92 100644
+index a4e03c5..a3b38a9 100644
 --- a/src/win32/tip/tip_thread_context.cc
 +++ b/src/win32/tip/tip_thread_context.cc
 @@ -34,4 +34,5 @@
@@ -2037,8 +2123,14 @@ index a4e03c5..68c1e92 100644
 +}
  
  void TipThreadContext::IncrementFocusRevision() {
+@@ -58,4 +63,5 @@ void TipThreadContext::IncrementFocusRevision() {
+     focus_revision_ = 0;
+   }
++  sync_.Move(focus_revision_);
+ }
+ 
 diff --git a/src/win32/tip/tip_thread_context.h b/src/win32/tip/tip_thread_context.h
-index 1d30a46..4462244 100644
+index 1d30a46..184ac00 100644
 --- a/src/win32/tip/tip_thread_context.h
 +++ b/src/win32/tip/tip_thread_context.h
 @@ -33,4 +33,7 @@
@@ -2054,15 +2146,15 @@ index 1d30a46..4462244 100644
  
 +  bool unified() const { return unified_; }
 +  mimizc::SharedOpen& shared_open() { return shared_open_; }
-+  bool focus_pending() const { return unified_ && synced_focus_ != focus_revision_; }
-+  void MarkSynced() { synced_focus_ = focus_revision_; }
++  bool focus_pending() const { return unified_ && sync_.pending(); }
++  mimizc::FocusSync& sync() { return sync_; }
 +
    void set_use_async_lock_in_key_handler(bool value) {
      use_async_lock_in_key_handler_ = value;
 @@ -58,4 +66,7 @@ class TipThreadContext {
    TipInputModeManager input_mode_manager_;
    int32_t focus_revision_ = 0;
-+  int32_t synced_focus_ = -1;
++  mimizc::FocusSync sync_;
 +  mimizc::SharedOpen shared_open_;
 +  bool unified_ = false;
  
