@@ -55,4 +55,5 @@ sync: qt
 package: sync
 	cd /d "$(SRC)" && "$(BAZELISK)" --nowindows_enable_symlinks build package $(BUILD_FLAGS)
 	@if not exist "$(MSI)" exit /b 1
-	@echo MSI: $(MSI)
+	@copy /Y /B "$(subst /,\,$(MSI))" "Mimizc64.msi"
+	@echo MSI: Mimizc64.msi
