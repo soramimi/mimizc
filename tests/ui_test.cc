@@ -14,13 +14,22 @@ int main(int argc, char** argv) {
   a.theme = 2;
   a.spacing = 10;
   a.accent = "#324b91";
+  for (const auto& name : QFontDatabase::families()) {
+    if (!QFontDatabase::isPrivateFamily(name)) {
+      a.family = name;
+      break;
+    }
+  }
+  assert(!a.family.isEmpty());
   assert(a.Save());
   AppearanceTab tab([] {});
   assert(tab.Save());
+  assert(Appearance::Read().family == a.family);
   assert(Appearance::Read().spacing == 10 && Appearance::Read().accent == a.accent);
   tab.findChild<QPushButton*>()->click();
   assert(Appearance::Read().theme == 2);
   assert(tab.Save() && Appearance::Read().theme == 0);
+  assert(Appearance::Read().family.isEmpty());
 
   Popup popup;
   Page page{{{-8, "1", "日本語", "名詞", "にほんご", true},

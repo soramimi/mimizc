@@ -2,7 +2,7 @@
 
 #include <QCheckBox>
 #include <QComboBox>
-#include <QFontComboBox>
+#include <QFontDatabase>
 #include <QFormLayout>
 #include <QLabel>
 #include <QPushButton>
@@ -62,6 +62,10 @@ class AppearanceTab final : public QWidget {
     accent.addItem(tr("藍"), "#324b91");
     accent.addItem(tr("深緑"), "#116454");
     accent.addItem(tr("葡萄"), "#743776");
+    family.addItem(tr("システム"), QString());
+    for (const auto& name : QFontDatabase::families()) {
+      if (!QFontDatabase::isPrivateFamily(name)) family.addItem(name, name);
+    }
     points.setRange(8, 32);
     spacing.setRange(0, 16);
     form->addRow(tr("配色"), &theme);
@@ -76,7 +80,7 @@ class AppearanceTab final : public QWidget {
     form->addRow(reset);
     form->addRow(new QLabel(tr("変更は次の候補更新から適用。標準パネルでは OS の外観を使用します。")));
     Load(Appearance::Read());
-    for (QComboBox* box : {&theme, &accent, static_cast<QComboBox*>(&family)})
+    for (QComboBox* box : {&theme, &accent, &family})
       connect(box, &QComboBox::currentIndexChanged, this, changed);
     for (auto* box : {&points, &spacing})
       connect(box, &QSpinBox::valueChanged, this, changed);
@@ -89,8 +93,8 @@ class AppearanceTab final : public QWidget {
   }
 
   bool Save() const {
-    return Appearance{theme.currentIndex(), family.currentIndex() < 0 ? QString() :
-                      family.currentFont().family(), points.value(), spacing.value(),
+    return Appearance{theme.currentIndex(), family.currentData().toString(),
+                      points.value(), spacing.value(),
                       horizontal.isChecked(), descriptions.isChecked(),
                       standard.isChecked(), accent.currentData().toString()}.Save();
   }
@@ -99,17 +103,14 @@ class AppearanceTab final : public QWidget {
   void Load(const Appearance& a) {
     theme.setCurrentIndex(a.theme);
     accent.setCurrentIndex(qMax(0, accent.findData(a.accent)));
-    family.setPlaceholderText(tr("システム"));
-    if (a.family.isEmpty()) family.setCurrentIndex(-1);
-    else family.setCurrentFont(QFont(a.family));
+    family.setCurrentIndex(qMax(0, family.findData(a.family)));
     points.setValue(a.points);
     spacing.setValue(a.spacing);
     horizontal.setChecked(a.horizontal);
     descriptions.setChecked(a.descriptions);
     standard.setChecked(a.standard);
   }
-  QComboBox theme, accent;
-  QFontComboBox family;
+  QComboBox theme, accent, family;
   QSpinBox points, spacing;
   QCheckBox horizontal{tr("候補を横に並べる")};
   QCheckBox descriptions{tr("候補の説明を表示")};
