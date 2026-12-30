@@ -4,6 +4,12 @@
 
 int main() {
   using namespace mimizc;
+  assert(IsNotepadBody(L"Notepad", L"NotepadTextBox", L"RichEditD2DPT", true, false));
+  assert(!IsNotepadBody(L"Other", L"NotepadTextBox", L"RichEditD2DPT", true, false));
+  assert(!IsNotepadBody(L"Notepad", L"Search", L"RichEditD2DPT", true, false));
+  assert(!IsNotepadBody(L"Notepad", L"NotepadTextBox", L"Edit", true, false));
+  assert(!IsNotepadBody(L"Notepad", L"NotepadTextBox", L"RichEditD2DPT", false, false));
+  assert(!IsNotepadBody(L"Notepad", L"NotepadTextBox", L"RichEditD2DPT", true, true));
   FocusSync sync;
   assert(!sync.Begin(0, true) && sync.deferred());
   sync.Move(1);

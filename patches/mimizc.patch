@@ -2175,3 +2175,172 @@ index 1d30a46..184ac00 100644
 +  bool unified_ = false;
  
    // A workaround for MS Word's failure mode.
+diff --git a/src/win32/tip/tip_edit_session.cc b/src/win32/tip/tip_edit_session.cc
+index bcc02c7..0a2ec2c 100644
+--- a/src/win32/tip/tip_edit_session.cc
++++ b/src/win32/tip/tip_edit_session.cc
+@@ -124,4 +124,27 @@ bool OnLayoutChangedAsyncImpl(TipTextService* text_service,
+ 
+ // Recheck both logical and foreground focus before updating shared state.
++// The key event sink and OnDocumentMgrChanged use the active (top)
++// context. The base may refer to a different field in a stacked document.
++bool GetInputContext(TipTextService* service, ITfDocumentMgr* document,
++                     ITfContext** context) {
++  const HRESULT hr = service->GetThreadContext()->unified()
++                         ? document->GetTop(context)
++                         : document->GetBase(context);
++  return SUCCEEDED(hr) && *context;
++}
++
++// tools/watch_unified.ps1 creates transient events for one target PID.
++// Never include keys, text, window names, or the actual IME state.
++void ReportSync(const wchar_t* stage) {
++  wchar_t name[96];
++  if (swprintf_s(name, L"Local\\Mimizc.Sync.%lu.%ls", GetCurrentProcessId(),
++                 stage) < 0) return;
++  HANDLE event = OpenEventW(EVENT_MODIFY_STATE, FALSE, name);
++  if (event) {
++    SetEvent(event);
++    CloseHandle(event);
++  }
++}
++
+ bool IsCurrentFocus(TipTextService* service, ITfContext* context, int32_t revision) {
+   auto* thread = service->GetThreadContext();
+@@ -129,15 +152,44 @@ bool IsCurrentFocus(TipTextService* service, ITfContext* context, int32_t revisi
+   BOOL focused = FALSE;
+   wil::com_ptr_nothrow<ITfDocumentMgr> doc;
+-  wil::com_ptr_nothrow<ITfContext> base;
+-  return thread && mgr && SUCCEEDED(mgr->IsThreadFocus(&focused)) && focused &&
+-         SUCCEEDED(mgr->GetFocus(&doc)) && doc && SUCCEEDED(doc->GetBase(&base)) &&
+-         base.get() == context && thread->GetFocusRevision() == revision;
++  wil::com_ptr_nothrow<ITfContext> top;
++  if (!thread || thread->GetFocusRevision() != revision) {
++    ReportSync(L"stale");
++  } else if (!mgr || FAILED(mgr->IsThreadFocus(&focused)) || !focused) {
++    ReportSync(L"background");
++  } else if (FAILED(mgr->GetFocus(&doc)) || !doc ||
++             FAILED(doc->GetTop(&top)) || !top || top.get() != context) {
++    ReportSync(L"context_mismatch");
++  } else {
++    return true;
++  }
++  return false;
++}
++
++// Some Windows 11 Notepad versions fail the TSF input-scope query in
++// their document body. Do not infer a default scope for other controls.
++bool IsFocusedNotepadBody() {
++  const HWND field = ::GetFocus();
++  if (!field) return false;
++  wchar_t root[64], parent[64], child[64];
++  if (!::GetClassNameW(::GetAncestor(field, GA_ROOT), root, 64) ||
++      !::GetClassNameW(::GetParent(field), parent, 64) ||
++      !::GetClassNameW(field, child, 64)) return false;
++  const LONG style = ::GetWindowLongW(field, GWL_STYLE);
++  if (!mimizc::IsNotepadBody(root, parent, child, (style & ES_MULTILINE) != 0,
++                              (style & ES_PASSWORD) != 0)) return false;
++  ReportSync(L"notepad_body");
++  return true;
+ }
+ 
+ bool CanShare(ITfContext* context, const std::vector<InputScope>& scopes) {
+-  if (TipStatus::IsDisabledContext(context) || TipStatus::IsEmptyContext(context))
++  if (TipStatus::IsDisabledContext(context) || TipStatus::IsEmptyContext(context)) {
++    ReportSync(L"disabled");
+     return false;
++  }
+   for (const auto scope : scopes) {
+-    if (scope == IS_PASSWORD || scope == IS_PRIVATE) return false;
++    if (scope == IS_PASSWORD || scope == IS_PRIVATE) {
++      ReportSync(L"protected");
++      return false;
++    }
+   }
+   return true;
+@@ -152,8 +204,13 @@ void PublishSwitch(TipTextService* service, ITfContext* context, int32_t revisio
+   TfActiveSelEnd end = TF_AE_NONE;
+   std::vector<InputScope> scopes;
+-  if (SUCCEEDED(TipRangeUtil::GetDefaultSelection(context, cookie, &selection, &end)) &&
+-      selection && SUCCEEDED(TipRangeUtil::GetInputScopes(selection.get(), cookie, &scopes)) &&
+-      CanShare(context, scopes) && IsCurrentFocus(service, context, revision)) {
+-    thread->shared_open().Publish(output.status().activated());
++  if (FAILED(TipRangeUtil::GetDefaultSelection(context, cookie, &selection, &end)) ||
++      !selection) {
++    ReportSync(L"no_selection");
++  } else if (FAILED(TipRangeUtil::GetInputScopes(selection.get(), cookie, &scopes)) &&
++             !IsFocusedNotepadBody()) {
++    ReportSync(L"scope_error");
++  } else if (CanShare(context, scopes) && IsCurrentFocus(service, context, revision)) {
++    ReportSync(thread->shared_open().Publish(output.status().activated())
++                   ? L"published" : L"publish_failed");
+   }
+ }
+@@ -174,4 +231,5 @@ class AsyncSetFocusEditSessionImpl final
+     auto* thread_context = text_service_->GetThreadContext();
+     if (!thread_context) return S_OK;
++    if (thread_context->unified()) ReportSync(L"focus");
+     if (thread_context->unified() &&
+         (!thread_context->focus_pending() ||
+@@ -182,5 +240,5 @@ class AsyncSetFocusEditSessionImpl final
+     TfActiveSelEnd active_sel_end = TF_AE_NONE;
+     if (SUCCEEDED(TipRangeUtil::GetDefaultSelection(
+-            context_.get(), read_cookie, &selection_range, &active_sel_end))) {
++            context_.get(), read_cookie, &selection_range, &active_sel_end)) && selection_range) {
+       scopes_known = SUCCEEDED(TipRangeUtil::GetInputScopes(
+           selection_range.get(), read_cookie, &input_scopes));
+@@ -196,4 +254,6 @@ class AsyncSetFocusEditSessionImpl final
+     if (thread_context->unified()) {
+       if (!IsCurrentFocus(text_service_.get(), context_.get(), revision_)) return S_OK;
++      if (!scopes_known && selection_range) scopes_known = IsFocusedNotepadBody();
++      if (!scopes_known) ReportSync(selection_range ? L"scope_error" : L"no_selection");
+       const bool eligible = scopes_known && CanShare(context_.get(), input_scopes);
+       const bool composing = eligible &&
+@@ -201,4 +261,5 @@ class AsyncSetFocusEditSessionImpl final
+       if (!thread_context->sync().Begin(revision_, composing)) {
+         if (composing && IsCurrentFocus(text_service_.get(), context_.get(), revision_)) {
++          ReportSync(L"composing");
+           // Keep the active composition usable even when Windows reports OFF.
+           auto* manager = thread_context->GetInputModeManager();
+@@ -226,4 +287,9 @@ class AsyncSetFocusEditSessionImpl final
+           changed = true;
+           open = TipStatus::IsOpen(thread_manager);
++          ReportSync(open == decision.effective ? L"applied" : L"apply_failed");
++        } else if (decision.set_windows) {
++          ReportSync(L"apply_failed");
++        } else {
++          ReportSync(desired ? L"matched" : L"uninitialized");
+         }
+       }
+@@ -770,5 +836,5 @@ bool TipEditSession::OnSetFocusAsync(TipTextService* text_service,
+ 
+   wil::com_ptr_nothrow<ITfContext> context;
+-  if (FAILED(document_manager->GetBase(&context))) {
++  if (!GetInputContext(text_service, document_manager, &context)) {
+     return false;
+   }
+@@ -780,8 +846,16 @@ bool TipEditSession::OnSetFocusAsync(TipTextService* text_service,
+       MakeComPtr<AsyncSetFocusEditSessionImpl>(text_service, context);
+ 
++  // ASYNCDONTCARE can run inline before IsThreadFocus reflects the
++  // incoming focus. Defer until the notification has returned. The
++  // revision check rejects callbacks superseded by another focus move.
++  const DWORD timing = text_service->GetThreadContext()->unified()
++                           ? TF_ES_ASYNC
++                           : TF_ES_ASYNCDONTCARE;
+   HRESULT edit_session_result = S_OK;
+   const HRESULT hr = context->RequestEditSession(
+       text_service->GetClientID(), edit_session.get(),
+-      TF_ES_ASYNCDONTCARE | TF_ES_READ, &edit_session_result);
++      timing | TF_ES_READ, &edit_session_result);
++  if (timing == TF_ES_ASYNC && (FAILED(hr) || FAILED(edit_session_result)))
++    ReportSync(L"request_failed");
+   return SUCCEEDED(hr) && SUCCEEDED(edit_session_result);
+ }
+@@ -1000,5 +1074,5 @@ bool TipEditSession::SwitchInputModeAsync(TipTextService* text_service,
+ 
+   wil::com_ptr_nothrow<ITfContext> context;
+-  if (FAILED(document->GetBase(&context))) {
++  if (!GetInputContext(text_service, document.get(), &context)) {
+     return false;
+   }

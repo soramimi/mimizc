@@ -61,7 +61,7 @@ IBus 専用なら両方の `--fcitx5` と Bazel の `//unix/fcitx5:fcitx5-mozc.s
 | 辞書の管理・検索・インポート・エクスポート | `/usr/lib/mimizc/mimizc_tool --mode=dictionary_tool` |
 | バージョン | `/usr/lib/mimizc/mimizc_tool --mode=about_dialog` |
 
-Windows ではインストール先の `mimizc_tool.exe` に同じ引数を渡します。変換用プロファイルは通常、Linux では `~/.config/mimizc`、Windows では `%LOCALAPPDATA%\Mimizc` に保存されます。移行前に辞書をバックアップしてください。
+Windows ではインストール先の `mimizc_tool.exe` に同じ引数を渡します。変換用プロファイルは通常、Linux では `~/.config/mimizc`、Windows では `%USERPROFILE%\AppData\LocalLow\Mimizc` に保存されます。移行前に辞書をバックアップしてください。
 
 ### 候補表示の切り替え
 
@@ -73,7 +73,7 @@ Windows ではインストール先の `mimizc_tool.exe` に同じ引数を渡�
 
 Mimizc を選択しているアプリ間で、キーボードや言語バーで切り替えた IME のオン・オフを引き継ぎます。文字種や変換中の文字列は共有しません。アプリによる開閉要求はその入力先で受け入れ、次のフォーカス取得時に共有状態を読み直します。入力欄の属性による制限は維持します。
 
-既定は無効です。[PLAN2](PLAN2.md) 対応版を使う場合は、`%LOCALAPPDATA%\Mimizc\input_control.ini` に次の 2 行を UTF-8 で保存し、Windows にサインインし直してください。設定 GUI は今後の対応です。
+既定は無効です。[PLAN2](PLAN2.md) 対応版では、エクスプローラーで `%USERPROFILE%\AppData\LocalLow\Mimizc` を開き、`input_control.ini` に次の 2 行を UTF-8 で保存します。以前の手順で `%LOCALAPPDATA%\Mimizc` に保存した場合は、ファイルを `LocalLow\Mimizc` にコピーしてください。保存後、Windows からサインアウトして再度サインインします。設定 GUI は今後の対応です。
 
 ```ini
 version=1

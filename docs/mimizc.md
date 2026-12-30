@@ -49,7 +49,7 @@ MSI の内部ビルド名は Mozc64.msi。表示名は Mimizc。TSF の CLSID �
 
 ## 入力と設定の流れ
 
-- 変換、文節操作、確定、学習、キー設定、辞書編集は Mozc のセッションと既存の Qt ツールを使う。辞書ファイルを独自に書き換えない。変換用プロファイルは Linux で通常 `~/.config/mimizc`、Windows で `%LOCALAPPDATA%\Mimizc`。外観は QSettings のユーザー別 INI（組織 `mimizc`、アプリ `appearance`、版 1）へ適用時に保存する。
+- 変換、文節操作、確定、学習、キー設定、辞書編集は Mozc のセッションと既存の Qt ツールを使う。辞書ファイルを独自に書き換えない。変換用プロファイルは Linux で通常 `~/.config/mimizc`、Windows で `%USERPROFILE%\AppData\LocalLow\Mimizc`。外観は QSettings のユーザー別 INI（組織 `mimizc`、アプリ `appearance`、版 1）へ適用時に保存する。
 - `src/mimizc/page.h` はエンジンの候補順・ID・選択位置・モード・説明を共通モデルに移す。`popup.h` は非アクティブな Qt ウィンドウを画面内に収め、読み上げ用テキストを設定する。キー操作はエンジンが担当する。
 - X11 の IBus では候補の更新ごとに世代番号を割り当てる。レンダラーは専用の一時ディレクトリ内の Unix ソケットへ応答する。エンジンが世代と現在の ID を確認して元のセッションへ選択を送る。フォーカス喪失・リセットで古い応答を無効にする。起動時は最新の更新を保持し、最初の応答が 1.5 秒、以後の応答が 2.5 秒途絶えると IBus に戻す。標準表示を固定するには IBus 起動前に `MOZC_IBUS_CANDIDATE_WINDOW=ibus` を指定する。
 - Wayland または DISPLAY がない IBus セッションと Fcitx5 では各標準パネルを利用する。外観設定は独自候補だけに適用する。

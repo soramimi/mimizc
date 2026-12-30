@@ -9,6 +9,15 @@
 
 namespace mimizc {
 
+// Only used when TSF fails to supply input scopes. Never override an
+// explicit private/password scope or accept an arbitrary RichEdit field.
+inline bool IsNotepadBody(std::wstring_view root, std::wstring_view parent,
+                          std::wstring_view field, bool multiline,
+                          bool password) {
+  return root == L"Notepad" && parent == L"NotepadTextBox" &&
+         field == L"RichEditD2DPT" && multiline && !password;
+}
+
 // Version 1. Only unified is implemented in PLAN2. Future controls default off.
 struct InputControl {
   bool unified = false;
