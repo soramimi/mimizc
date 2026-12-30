@@ -1994,7 +1994,7 @@ index c343c9a..856ea04 100644
    Action OnChangeConversionMode(DWORD new_conversion_mode);
    Action OnChangeInputScope(absl::Span<const InputScope> input_scopes);
 diff --git a/src/win32/tip/tip_input_mode_manager_test.cc b/src/win32/tip/tip_input_mode_manager_test.cc
-index 39b7c6d..083c72d 100644
+index 39b7c6d..939b068 100644
 --- a/src/win32/tip/tip_input_mode_manager_test.cc
 +++ b/src/win32/tip/tip_input_mode_manager_test.cc
 @@ -29,4 +29,5 @@
@@ -2003,9 +2003,25 @@ index 39b7c6d..083c72d 100644
 +#include "mimizc/input_control.h"
  
  #include <inputscope.h>
-@@ -271,4 +272,55 @@ TEST(TipInputModeManagerTest, ChangeInputScope) {
+@@ -271,4 +272,71 @@ TEST(TipInputModeManagerTest, ChangeInputScope) {
  }
  
++TEST(TipInputModeManagerTest, MimizcSharedOpenKeepsLocalConversionModes) {
++  TipInputModeManager a(GetThreadLocalMode()), b(GetThreadLocalMode());
++  a.OnInitialize(false, kNativeHiragana);
++  b.OnInitialize(false, kNativeHalfAlpha);
++  for (const bool desired : {true, false, true}) {
++    const auto focus = mimizc::DecideOpen(mimizc::OpenEvent::Focus, true, true,
++                                          false, !desired, !desired, desired);
++    a.OnSetFocus(focus.effective, kNativeHiragana, {});
++    b.OnSetFocus(focus.effective, kNativeHalfAlpha, {});
++    EXPECT_EQ(a.GetEffectiveOpenClose(), desired);
++    EXPECT_EQ(b.GetEffectiveOpenClose(), desired);
++    EXPECT_EQ(a.GetEffectiveConversionMode(), commands::HIRAGANA);
++    EXPECT_EQ(b.GetEffectiveConversionMode(), commands::HALF_ASCII);
++  }
++}
++
 +TEST(TipInputModeManagerTest, MimizcCompositionDefersAndReadsLatest) {
 +  TipInputModeManager manager(GetThreadLocalMode());
 +  mimizc::FocusSync sync;
