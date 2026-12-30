@@ -1,0 +1,22 @@
+"""Run after compiling shared_open_test.cc for both architectures."""
+import subprocess
+import uuid
+
+name = uuid.uuid4().hex
+x86 = "build/shared_open_x86.exe"
+x64 = "build/shared_open_x64.exe"
+for owner, peer in [(x64, x86), (x86, x64)]:
+    with subprocess.Popen([owner, name, "hold"], stdin=subprocess.PIPE,
+                          stdout=subprocess.PIPE, text=True) as process:
+        try:
+            assert process.stdout.readline().strip() == "ready"
+            subprocess.run([peer, name, "check"], check=True, timeout=10)
+            writers = [subprocess.Popen([arch, name, "write"]) for arch in (owner, peer)]
+            for writer in writers:
+                assert writer.wait(timeout=20) == 0
+            subprocess.run([peer, name + "-other", "empty"], check=True, timeout=10)
+        finally:
+            process.stdin.close()
+        assert process.wait(timeout=10) == 0
+    subprocess.run([peer, name, "empty"], check=True, timeout=10)
+print("PASS x86/x64 initial state, concurrent updates, isolation and last close")

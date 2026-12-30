@@ -3,6 +3,13 @@ load("//bazel:qt.bzl", "mozc_cc_qt_library")
 
 package(default_visibility = ["//:__subpackages__"])
 
+cc_library(
+    name = "input_control",
+    hdrs = ["input_control.h", "shared_open.h"],
+    linkopts = ["advapi32.lib"],
+    target_compatible_with = ["@platforms//os:windows"],
+)
+
 mozc_cc_qt_library(
     name = "appearance",
     hdrs = ["appearance.h"],

@@ -15,6 +15,10 @@ struct InputControl {
   bool always_switch = false;
   bool show_indicator = true;
 
+  static InputControl FromProfile(const std::string& utf8) {
+    return Read(std::filesystem::path(std::u8string(utf8.begin(), utf8.end())));
+  }
+
   static InputControl Read(const std::filesystem::path& profile) {
     if (profile.empty()) return {};
     std::ifstream file(profile / "input_control.ini", std::ios::binary);
