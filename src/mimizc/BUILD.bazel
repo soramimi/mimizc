@@ -5,7 +5,7 @@ package(default_visibility = ["//:__subpackages__"])
 
 cc_library(
     name = "input_control",
-    hdrs = ["hotkey.h", "input_control.h", "shared_open.h"],
+    hdrs = ["hotkey.h", "hotkey_broker.h", "input_control.h", "shared_open.h"],
     linkopts = ["advapi32.lib"],
     target_compatible_with = ["@platforms//os:windows"],
 )

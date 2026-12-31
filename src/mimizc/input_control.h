@@ -44,6 +44,7 @@ struct InputControl {
     bool version = false;
     std::optional<bool> enabled;
     std::optional<bool> manual_mode;
+    std::optional<bool> always;
     while (!text.empty()) {
       auto line = text.substr(0, text.find('\n'));
       text.remove_prefix(line.size() + (line.size() < text.size()));
@@ -55,12 +56,15 @@ struct InputControl {
         enabled = line == "unified=true";
       } else if (!manual_mode && (line == "manual=true" || line == "manual=false")) {
         manual_mode = line == "manual=true";
+      } else if (!always && (line == "always_switch=true" || line == "always_switch=false")) {
+        always = line == "always_switch=true";
       } else {
         return {};  // Unknown version, duplicate or malformed key.
       }
     }
     return {.unified = version && enabled.value_or(false),
-            .manual = version && manual_mode.value_or(false)};
+            .manual = version && manual_mode.value_or(false),
+            .always_switch = version && enabled.value_or(false) && always.value_or(false)};
   }
 };
 

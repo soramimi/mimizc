@@ -12,6 +12,11 @@ int main() {
   assert(!off.manual && !off.unified);
   assert(!InputControl::Parse("version=1\nmanual=true\nmanual=true").manual);
   assert(!InputControl::Parse("manual=true").manual);
+  assert(!InputControl::Parse("version=1\nalways_switch=true").always_switch);
+  assert(!InputControl::Parse("version=1\nunified=false\nalways_switch=true").always_switch);
+  assert(InputControl::Parse("version=1\nunified=true\nalways_switch=true").always_switch);
+  assert(InputControl::Parse("version=1\nalways_switch=true\nmanual=true\nunified=true").manual);
+  assert(!InputControl::Parse("version=1\nunified=true\nalways_switch=true\nalways_switch=false").unified);
   ManualOpen state;
   assert(!state.Consume(0));
   const auto old = state.Issue();
