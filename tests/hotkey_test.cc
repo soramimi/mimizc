@@ -46,5 +46,10 @@ int main(int argc, char** argv) {
   assert(RegisterHotKey(nullptr, 101, kModifiers, 'I'));
   assert(UnregisterHotKey(nullptr, 101));
   assert(UnregisterHotKey(nullptr, 100));
+  assert(keys.Register(nullptr, tip, {0, 0, 'X'}));
+  assert(!keys.Register(nullptr, tip, {'A', 'A', 0}));
+  assert(!keys.Register(nullptr, tip, {0, 'A', 0}));
+  assert(keys.Register(nullptr, tip, {'A', 'B', 0}));
+  keys.Clear();
   assert(keys.Register(nullptr, tip));
 }
