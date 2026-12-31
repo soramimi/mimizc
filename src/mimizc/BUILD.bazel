@@ -12,7 +12,7 @@ cc_library(
 
 mozc_cc_qt_library(
     name = "appearance",
-    hdrs = ["appearance.h"],
+    hdrs = ["appearance.h", "settings_file.h"],
 )
 
 mozc_cc_qt_library(

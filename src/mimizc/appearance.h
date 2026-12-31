@@ -1,5 +1,7 @@
 #pragma once
 
+#include "settings_file.h"
+#include <QColor>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QFontDatabase>
@@ -8,6 +10,7 @@
 #include <QPushButton>
 #include <QSettings>
 #include <QSpinBox>
+#include <QTemporaryDir>
 #include <functional>
 
 namespace mimizc {
@@ -21,23 +24,53 @@ struct Appearance {
   bool standard = false;
   QString accent;
 
-  static Appearance Read() {
-    QSettings s(QSettings::IniFormat, QSettings::UserScope, "mimizc", "appearance");
-    if (s.value("version").toInt() != 1) return {};
+  bool operator==(const Appearance&) const = default;
+  static QString Path() {
+    return QSettings(QSettings::IniFormat, QSettings::UserScope,
+                     "mimizc", "appearance").fileName();
+  }
+  static Appearance Read(int* version = nullptr) {
+    if (version) *version = 1;
+    const auto path = Path();
+    if (!QFile::exists(path)) return {};
+    QSettings s(path, QSettings::IniFormat);
+    s.setFallbacksEnabled(false);
+    bool ok;
+    int v = s.value("version").toInt(&ok);
+    if (!ok || (v != 0 && v != 1) || s.status() != QSettings::NoError) {
+      if (version) *version = -1;
+      return {};
+    }
+    if (version) *version = v;
+    auto number = [&](const char* key, int def, int low, int high) {
+      bool valid;
+      int value = s.value(key).toInt(&valid);
+      return valid ? qBound(low, value, high) : def;
+    };
+    auto flag = [&](const char* key, bool def) {
+      auto value = s.value(key).toString().toLower();
+      if (value == "1" || value == "true") return true;
+      if (value == "0" || value == "false") return false;
+      return def;
+    };
     Appearance a;
-    a.theme = qBound(0, s.value("theme").toInt(), 2);
+    a.theme = number("theme", 0, 0, 2);
     a.family = s.value("font").toString();
-    a.points = qBound(8, s.value("points", 12).toInt(), 32);
-    a.spacing = qBound(0, s.value("spacing", 4).toInt(), 16);
-    a.horizontal = s.value("horizontal").toBool();
-    a.descriptions = s.value("descriptions", true).toBool();
-    a.standard = s.value("standard").toBool();
-    a.accent = s.value("accent").toString();
+    a.points = number(v == 0 ? "fontSize" : "points", 12, 8, 32);
+    a.spacing = number("spacing", 4, 0, 16);
+    a.horizontal = flag("horizontal", false);
+    a.descriptions = flag("descriptions", true);
+    a.standard = flag("standard", false);
+    auto color = s.value("accent").toString();
+    if (QColor(color).isValid()) a.accent = color;
     return a;
   }
 
-  bool Save() const {
-    QSettings s(QSettings::IniFormat, QSettings::UserScope, "mimizc", "appearance");
+  QByteArray Encode() const {
+    QTemporaryDir temp;
+    if (!temp.isValid()) return {};
+    auto path = temp.filePath("appearance.ini");
+    QSettings s(path, QSettings::IniFormat);
     s.setValue("version", 1);
     s.setValue("theme", theme);
     s.setValue("font", family);
@@ -48,7 +81,15 @@ struct Appearance {
     s.setValue("standard", standard);
     s.setValue("accent", accent);
     s.sync();
-    return s.status() == QSettings::NoError;
+    return s.status() == QSettings::NoError ? FileImage::Read(path).bytes : QByteArray{};
+  }
+  bool Save() const {
+    int version;
+    const auto original = FileImage::Read(Path());
+    Read(&version);
+    PendingSettings pending;
+    return version >= 0 && pending.Prepare(Path(), original, Encode(), version == 0) &&
+           pending.Commit() && Read() == *this;
   }
 };
 
