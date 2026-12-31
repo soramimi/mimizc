@@ -62,6 +62,22 @@ struct InputControl {
 
 enum class OpenEvent { Focus, KeyCommand, External };
 
+// Only the successful edit session consumes a resolved key command.
+class ManualOpen {
+ public:
+  uint64_t Issue() { return ++issued_; }
+  bool Consume(uint64_t id) {
+    if (!id || id <= consumed_ || id > issued_) return false;
+    consumed_ = id;
+    return true;
+  }
+  std::optional<bool> desired;
+
+ private:
+  uint64_t issued_ = 0;
+  uint64_t consumed_ = 0;
+};
+
 // Bound to a TIP thread, never shared between input contexts. Delayed work
 // carries a focus revision, not a copy of the shared open value.
 class FocusSync {

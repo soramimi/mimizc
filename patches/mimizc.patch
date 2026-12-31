@@ -2344,3 +2344,134 @@ index bcc02c7..0a2ec2c 100644
 +  if (!GetInputContext(text_service, document.get(), &context)) {
      return false;
    }
+diff --git a/src/protocol/commands.proto b/src/protocol/commands.proto
+index a5f9bc4..337083a 100644
+--- a/src/protocol/commands.proto
++++ b/src/protocol/commands.proto
+@@ -1445,4 +1445,7 @@ message Output {
+   }
+   optional VersionInfo server_version = 26;
++
++  // Present only for an explicit open/close keymap command.
++  optional bool mimizc_key_open = 27;
+ }
+ 
+diff --git a/src/session/session.cc b/src/session/session.cc
+index 3951e22..7a76b42 100644
+--- a/src/session/session.cc
++++ b/src/session/session.cc
+@@ -592,4 +592,5 @@ bool Session::SendKeyDirectInputState(commands::Command* command) {
+   switch (key_command) {
+     case keymap::DirectInputState::IME_ON:
++      command->mutable_output()->set_mimizc_key_open(true);
+       return IMEOn(command);
+     case keymap::DirectInputState::COMPOSITION_MODE_HIRAGANA:
+@@ -652,6 +653,8 @@ bool Session::SendKeyPrecompositionState(commands::Command* command) {
+       return RequestUndo(command);
+     case keymap::PrecompositionState::IME_OFF:
++      command->mutable_output()->set_mimizc_key_open(false);
+       return IMEOff(command);
+     case keymap::PrecompositionState::IME_ON:
++      command->mutable_output()->set_mimizc_key_open(true);
+       return DoNothing(command);
+ 
+@@ -684,4 +687,5 @@ bool Session::SendKeyPrecompositionState(commands::Command* command) {
+     case keymap::PrecompositionState::CANCEL_AND_IME_OFF:
+       // The same to keymap::PrecompositionState::CANCEL.
++      command->mutable_output()->set_mimizc_key_open(false);
+       return EditCancelAndIMEOff(command);
+     // For zero query suggestion
+@@ -768,4 +772,5 @@ bool Session::SendKeyCompositionState(commands::Command* command) {
+ 
+     case keymap::CompositionState::CANCEL_AND_IME_OFF:
++      command->mutable_output()->set_mimizc_key_open(false);
+       return EditCancelAndIMEOff(command);
+ 
+@@ -774,7 +779,9 @@ bool Session::SendKeyCompositionState(commands::Command* command) {
+ 
+     case keymap::CompositionState::IME_OFF:
++      command->mutable_output()->set_mimizc_key_open(false);
+       return IMEOff(command);
+ 
+     case keymap::CompositionState::IME_ON:
++      command->mutable_output()->set_mimizc_key_open(true);
+       return DoNothing(command);
+ 
+@@ -913,4 +920,5 @@ bool Session::SendKeyConversionState(commands::Command* command) {
+ 
+     case keymap::ConversionState::CANCEL_AND_IME_OFF:
++      command->mutable_output()->set_mimizc_key_open(false);
+       return EditCancelAndIMEOff(command);
+ 
+@@ -919,7 +927,9 @@ bool Session::SendKeyConversionState(commands::Command* command) {
+ 
+     case keymap::ConversionState::IME_OFF:
++      command->mutable_output()->set_mimizc_key_open(false);
+       return IMEOff(command);
+ 
+     case keymap::ConversionState::IME_ON:
++      command->mutable_output()->set_mimizc_key_open(true);
+       return DoNothing(command);
+ 
+diff --git a/src/win32/tip/tip_keyevent_handler.cc b/src/win32/tip/tip_keyevent_handler.cc
+index c514a74..13c2523 100644
+--- a/src/win32/tip/tip_keyevent_handler.cc
++++ b/src/win32/tip/tip_keyevent_handler.cc
+@@ -461,9 +461,10 @@ HRESULT OnKey(TipTextService* text_service, ITfContext* context,
+   // TSF spec guarantees that key event handling can always be a synchronous
+   // operation.
+-  // The test-key path is speculative. Only a consumed key which changes
+-  // activation in the actual Mozc response may publish a new preference.
++  // The test-key path is speculative. Only a resolved, consumed open/close
++  // command can change the preference, even for preserved keys.
+   const bool keyboard_switch =
+       !use_pending_output && !ignore_this_keyevent && temporal_output.has_status() &&
+-      temporal_output.status().activated() != open;
++      temporal_output.consumed() && temporal_output.has_mimizc_key_open() &&
++      temporal_output.mimizc_key_open() == temporal_output.status().activated();
+   TipEditSession::OnOutputReceivedSync(text_service, context, temporal_output,
+                                        keyboard_switch);
+diff --git a/src/win32/tip/tip_thread_context.h b/src/win32/tip/tip_thread_context.h
+index 184ac00..31b09ab 100644
+--- a/src/win32/tip/tip_thread_context.h
++++ b/src/win32/tip/tip_thread_context.h
+@@ -51,4 +51,5 @@ class TipThreadContext {
+   void IncrementFocusRevision();
+ 
++  mimizc::ManualOpen& manual_open() { return manual_open_; }
+   bool unified() const { return unified_; }
+   mimizc::SharedOpen& shared_open() { return shared_open_; }
+@@ -66,4 +67,5 @@ class TipThreadContext {
+   TipInputModeManager input_mode_manager_;
+   int32_t focus_revision_ = 0;
++  mimizc::ManualOpen manual_open_;
+   mimizc::FocusSync sync_;
+   mimizc::SharedOpen shared_open_;
+diff --git a/src/win32/tip/tip_edit_session.cc b/src/win32/tip/tip_edit_session.cc
+index 0a2ec2c..1fdd33d 100644
+--- a/src/win32/tip/tip_edit_session.cc
++++ b/src/win32/tip/tip_edit_session.cc
+@@ -626,5 +626,7 @@ class SyncEditSessionImpl final : public TipComImplements<ITfEditSession> {
+         context_(std::move(context)),
+         output_(std::move(output)),
+-        keyboard_switch_(keyboard_switch),
++        operation_(keyboard_switch
++                       ? text_service_->GetThreadContext()->manual_open().Issue()
++                       : 0),
+         revision_(text_service_->GetThreadContext()->GetFocusRevision()) {}
+ 
+@@ -635,5 +637,6 @@ class SyncEditSessionImpl final : public TipComImplements<ITfEditSession> {
+     const HRESULT result = TipEditSessionImpl::UpdateContext(
+         text_service_.get(), context_.get(), write_cookie, output_);
+-    if (result == S_OK && keyboard_switch_)
++    auto* thread = text_service_->GetThreadContext();
++    if (result == S_OK && thread && thread->manual_open().Consume(operation_))
+       PublishSwitch(text_service_.get(), context_.get(), revision_, write_cookie, output_);
+     return result;
+@@ -644,5 +647,5 @@ class SyncEditSessionImpl final : public TipComImplements<ITfEditSession> {
+   wil::com_ptr_nothrow<ITfContext> context_;
+   Output output_;
+-  const bool keyboard_switch_;
++  const uint64_t operation_;
+   const int32_t revision_;
+ };
