@@ -2687,3 +2687,271 @@ index 1fdd33d..22d8bf8 100644
 +      !thread->GetInputModeManager()->GetEffectiveOpenClose())) return true;
    Output output;
    if (mode == commands::DIRECT) {
+diff --git a/src/win32/tip/tip_thread_context.cc b/src/win32/tip/tip_thread_context.cc
+index ecfd1fd..3e67ba5 100644
+--- a/src/win32/tip/tip_thread_context.cc
++++ b/src/win32/tip/tip_thread_context.cc
+@@ -65,4 +65,5 @@ void TipThreadContext::IncrementFocusRevision() {
+     focus_revision_ = 0;
+   }
++  manual_open_.ResetConflict();
+   sync_.Move(focus_revision_);
+ }
+diff --git a/src/win32/tip/tip_edit_session.cc b/src/win32/tip/tip_edit_session.cc
+index 22d8bf8..b62fa1d 100644
+--- a/src/win32/tip/tip_edit_session.cc
++++ b/src/win32/tip/tip_edit_session.cc
+@@ -182,4 +182,16 @@ bool IsFocusedNotepadBody() {
+ }
+ 
++// Test window only. Two tri-state fields: absent, off, on.
++void ReportProbe(TipThreadContext* thread) {
++  HWND root = ::GetAncestor(::GetFocus(), GA_ROOT);
++  wchar_t name[64];
++  if (!root || !::GetClassNameW(root, name, 64) ||
++      wcscmp(name, L"MimizcManualProbe") != 0) return;
++  auto desired = thread->DesiredOpen();
++  const int effective = thread->GetInputModeManager()->GetEffectiveOpenClose();
++  const INT_PTR state = ((1 + effective) << 2) | (desired ? 1 + *desired : 0);
++  ::SetPropW(root, L"Mimizc.Probe", reinterpret_cast<HANDLE>(state));
++}
++
+ bool CanShare(ITfContext* context, const std::vector<InputScope>& scopes) {
+   if (TipStatus::IsDisabledContext(context) || TipStatus::IsEmptyContext(context)) {
+@@ -211,4 +223,5 @@ void PublishSwitch(TipTextService* service, ITfContext* context, int32_t revisio
+     ReportSync(L"scope_error");
+   } else if (CanShare(context, scopes) && IsCurrentFocus(service, context, revision)) {
++    thread->manual_open().ResetConflict();
+     ReportSync(thread->RememberOpen(output.status().activated())
+                    ? L"published" : L"publish_failed");
+@@ -298,4 +311,5 @@ class AsyncSetFocusEditSessionImpl final
+     const auto action = thread_context->GetInputModeManager()->OnSetFocus(
+         open, system_input_mode, input_scopes);
++    ReportProbe(thread_context);
+     if (changed || action == TipInputModeManager::kUpdateUI) {
+       TipEditSessionImpl::UpdateUI(text_service_.get(), context_.get(),
+@@ -635,9 +649,17 @@ class SyncEditSessionImpl final : public TipComImplements<ITfEditSession> {
+   // request is granted.
+   STDMETHODIMP DoEditSession(TfEditCookie write_cookie) override {
++    auto* thread = text_service_->GetThreadContext();
++    if (!thread) return S_FALSE;
++    if (operation_ && thread->controls_open() &&
++        !IsCurrentFocus(text_service_.get(), context_.get(), revision_)) return S_FALSE;
++    if (operation_ && thread->manual()) thread->manual_open().writing_key = true;
+     const HRESULT result = TipEditSessionImpl::UpdateContext(
+         text_service_.get(), context_.get(), write_cookie, output_);
+-    auto* thread = text_service_->GetThreadContext();
+-    if (result == S_OK && thread && thread->manual_open().Consume(operation_))
++    if (thread != text_service_->GetThreadContext()) return result;
++    if (operation_) thread->manual_open().writing_key = false;
++    if (result == S_OK && thread->manual_open().Consume(operation_)) {
+       PublishSwitch(text_service_.get(), context_.get(), revision_, write_cookie, output_);
++      ReportProbe(thread);
++    }
+     return result;
+   }
+@@ -914,14 +936,21 @@ bool TipEditSession::OnOpenCloseChangedAsync(TipTextService* text_service) {
+ 
+   wil::com_ptr_nothrow<ITfContext> context;
+-  if (FAILED(document_manager->GetBase(&context))) {
+-    return false;
+-  }
++  if (!GetInputContext(text_service, document_manager.get(), &context)) return false;
+   const bool open = TipStatus::IsOpen(text_service->GetThreadManager());
+-  if (thread->manual() && thread->DesiredOpen().value_or(open) != open) {
+-    if (thread->focus_pending()) return true;
+-    thread->sync().Move(thread->GetFocusRevision());
+-    return OnSetFocusAsync(text_service, document_manager.get());
++  if (thread->manual()) {
++    const auto revision = thread->GetFocusRevision();
++    if (thread->manual_open().writing_key || thread->focus_pending() ||
++        !IsCurrentFocus(text_service, context.get(), revision) ||
++        TipStatus::IsDisabledContext(context.get()) ||
++        TipStatus::IsEmptyContext(context.get())) return true;
++    if (thread->manual_open().RequestRestore(open, thread->DesiredOpen())) {
++      thread->sync().Move(revision);
++      if (OnSetFocusAsync(text_service, document_manager.get())) return true;
++      thread->sync().Begin(revision, false);
++    }
+   }
+-  return OnUpdateOnOffModeAsync(text_service, context.get(), open);
++  const bool updated = OnUpdateOnOffModeAsync(text_service, context.get(), open);
++  ReportProbe(thread);
++  return updated;
+ }
+ 
+diff --git a/src/win32/tip/tip_input_mode_manager.cc b/src/win32/tip/tip_input_mode_manager.cc
+index 9fc8f2a..eeaaae9 100644
+--- a/src/win32/tip/tip_input_mode_manager.cc
++++ b/src/win32/tip/tip_input_mode_manager.cc
+@@ -166,4 +166,6 @@ TipInputModeManager::NotifyActionSet TipInputModeManager::OnReceiveCommand(
+     bool mozc_open_close_mode, commands::CompositionMode mozc_logical_mode,
+     commands::CompositionMode mozc_visible_mode) {
++  if (manual_ && absl::c_contains(input_scope_, IS_PASSWORD))
++    mozc_open_close_mode = false;
+   const StatePair prev_tsf_state = tsf_state_;
+ 
+@@ -236,4 +238,8 @@ TipInputModeManager::Action TipInputModeManager::OnSetFocus(
+ TipInputModeManager::Action TipInputModeManager::OnChangeOpenClose(
+     bool new_open_close_mode) {
++  if (manual_ && absl::c_contains(input_scope_, IS_PASSWORD)) {
++    tsf_state_.open_close = new_open_close_mode;
++    return kDoNothing;
++  }
+   const bool prev_open = mozc_state_.open_close;  // effective on/off
+ 
+diff --git a/src/win32/tip/tip_edit_session_impl.cc b/src/win32/tip/tip_edit_session_impl.cc
+index c5246bf..4f5f90d 100644
+--- a/src/win32/tip/tip_edit_session_impl.cc
++++ b/src/win32/tip/tip_edit_session_impl.cc
+@@ -408,8 +408,14 @@ HRESULT UpdatePrivateContext(TipTextService* text_service, ITfContext* context,
+   TipInputModeManager* input_mode_manager =
+       text_service->GetThreadContext()->GetInputModeManager();
++  auto* thread = text_service->GetThreadContext();
++  const bool preserve = thread->manual() && !thread->manual_open().writing_key;
++  const bool activated = preserve ? input_mode_manager->GetEffectiveOpenClose()
++                                  : status.activated();
+   const TipInputModeManager::NotifyActionSet action_set =
+       input_mode_manager->OnReceiveCommand(
+-          status.activated(), status.comeback_mode(), status.mode());
+-  if ((action_set & TipInputModeManager::kNotifySystemOpenClose) ==
++          activated, status.comeback_mode(), status.mode());
++  if ((!thread->manual() || (!preserve && !TipStatus::IsDisabledContext(context) &&
++                             !TipStatus::IsEmptyContext(context))) &&
++      (action_set & TipInputModeManager::kNotifySystemOpenClose) ==
+       TipInputModeManager::kNotifySystemOpenClose) {
+     TipStatus::SetIMEOpen(text_service->GetThreadManager(),
+diff --git a/src/gui/config_dialog/BUILD.bazel b/src/gui/config_dialog/BUILD.bazel
+index 26d40a6..6e9f4ce 100644
+--- a/src/gui/config_dialog/BUILD.bazel
++++ b/src/gui/config_dialog/BUILD.bazel
+@@ -236,4 +236,5 @@ mozc_cc_qt_library(
+         windows = [
+             "//gui/base:win_util",
++            "//mimizc:input_control",
+         ],
+     ),
+diff --git a/src/gui/config_dialog/config_dialog.cc b/src/gui/config_dialog/config_dialog.cc
+index d46778d..ce88ca9 100644
+--- a/src/gui/config_dialog/config_dialog.cc
++++ b/src/gui/config_dialog/config_dialog.cc
+@@ -30,4 +30,10 @@
+ // Qt component of configure dialog for Mozc
+ #include "mimizc/appearance.h"
++#ifdef _WIN32
++#include <QFile>
++#include <QSaveFile>
++#include "base/system_util.h"
++#include "mimizc/input_control.h"
++#endif
+ #include "gui/config_dialog/config_dialog.h"
+ 
+@@ -307,4 +313,15 @@ ConfigDialog::ConfigDialog()
+ 
+   auto* appearance = new mimizc::AppearanceTab([this] { EnableApplyButton(); });
++#ifdef _WIN32
++  const auto profile = SystemUtil::GetUserProfileDirectory();
++  if (mimizc::InputControl::FromProfile(profile).manual) {
++    auto* manual = new QCheckBox(
++        tr("完全手動切替を使用する（解除は再サインイン後に反映）"), appearance);
++    manual->setObjectName("mimizcManual");
++    manual->setChecked(true);
++    appearance->layout()->addWidget(manual);
++    connect(manual, &QCheckBox::toggled, this, [this] { EnableApplyButton(); });
++  }
++#endif
+   configDialogTabWidget->addTab(appearance, tr("Mimizc 外観"));
+   Reload();
+@@ -413,4 +430,32 @@ bool ConfigDialog::Update() {
+ 
+ #ifdef _WIN32
++  if (auto* manual = appearance->findChild<QCheckBox*>("mimizcManual");
++      manual && manual->isEnabled() && !manual->isChecked()) {
++    const auto profile = SystemUtil::GetUserProfileDirectory();
++    QFile file(QString::fromUtf8(profile.data(), profile.size()) + "/input_control.ini");
++    const auto disable = [&]() {
++      if (profile.empty() || !file.open(QIODevice::ReadOnly)) return false;
++      auto bytes = file.read(4097);
++      if (file.error() != QFileDevice::NoError || bytes.size() > 4096 ||
++          !mimizc::InputControl::Parse({bytes.constData(), size_t(bytes.size())}).manual)
++        return false;
++      file.close();
++      int start = bytes.startsWith("\xef\xbb\xbf") ? 3 : 0;
++      while (start < bytes.size() && !bytes.mid(start).startsWith("manual=true")) {
++        start = bytes.indexOf('\n', start) + 1;
++        if (!start) return false;
++      }
++      if (start >= bytes.size()) return false;
++      bytes.replace(start, 11, "manual=false");
++      QSaveFile out(file.fileName());
++      return out.open(QIODevice::WriteOnly) && out.write(bytes) == bytes.size() &&
++             out.commit();
++    };
++    if (!disable()) {
++      QMessageBox::critical(this, windowTitle(), tr("\u624b\u52d5\u5207\u66ff\u8a2d\u5b9a\u3092\u4fdd\u5b58\u3067\u304d\u307e\u305b\u3093\u3067\u3057\u305f\u3002"));
++      return false;
++    }
++    manual->setEnabled(false);
++  }
+   if (!WinUtil::SetIMEHotKeyDisabled(IMEHotKeyDisabledCheckBox->isChecked())) {
+     // Do not show any dialog here, since this operation will not fail
+diff --git a/src/win32/tip/tip_input_mode_manager.h b/src/win32/tip/tip_input_mode_manager.h
+index a6c1590..de1153d 100644
+--- a/src/win32/tip/tip_input_mode_manager.h
++++ b/src/win32/tip/tip_input_mode_manager.h
+@@ -120,4 +120,5 @@ class TipInputModeManager : public TipInputModeManagerImpl {
+   // focused input field expects the IME not to update any personalized data
+   // with the user's input (e.g. a field in a browser's private browsing mode).
++  bool IsProtectedScope() const;
+   bool HasPrivateInputScope() const;
+ 
+diff --git a/src/win32/tip/tip_input_mode_manager.cc b/src/win32/tip/tip_input_mode_manager.cc
+index eeaaae9..cbe0b60 100644
+--- a/src/win32/tip/tip_input_mode_manager.cc
++++ b/src/win32/tip/tip_input_mode_manager.cc
+@@ -302,4 +302,8 @@ TipInputModeManager::Action TipInputModeManager::OnChangeInputScope(
+ }
+ 
++bool TipInputModeManager::IsProtectedScope() const {
++  return HasPrivateInputScope() || absl::c_contains(input_scope_, IS_PASSWORD);
++}
++
+ bool TipInputModeManager::HasPrivateInputScope() const {
+   return absl::c_contains(input_scope_, IS_PRIVATE);
+diff --git a/src/win32/tip/tip_edit_session_impl.cc b/src/win32/tip/tip_edit_session_impl.cc
+index 4f5f90d..9d4e164 100644
+--- a/src/win32/tip/tip_edit_session_impl.cc
++++ b/src/win32/tip/tip_edit_session_impl.cc
+@@ -415,5 +415,6 @@ HRESULT UpdatePrivateContext(TipTextService* text_service, ITfContext* context,
+       input_mode_manager->OnReceiveCommand(
+           activated, status.comeback_mode(), status.mode());
+-  if ((!thread->manual() || (!preserve && !TipStatus::IsDisabledContext(context) &&
++  if ((!thread->manual() || (!preserve && !input_mode_manager->IsProtectedScope() &&
++                             !TipStatus::IsDisabledContext(context) &&
+                              !TipStatus::IsEmptyContext(context))) &&
+       (action_set & TipInputModeManager::kNotifySystemOpenClose) ==
+@@ -513,5 +514,12 @@ HRESULT OnEndEditImpl(TipTextService* text_service, ITfContext* context,
+     TipInputModeManager* input_mode_manager =
+         text_service->GetThreadContext()->GetInputModeManager();
++    const bool was_protected = input_mode_manager->IsProtectedScope();
+     const auto actions = input_mode_manager->OnChangeInputScope(input_scopes);
++    auto* thread = text_service->GetThreadContext();
++    if (thread->manual() && SUCCEEDED(result) && was_protected &&
++        !input_mode_manager->IsProtectedScope()) {
++      thread->manual_open().ResetConflict();
++      TipEditSession::OnOpenCloseChangedAsync(text_service);
++    }
+     if (actions == TipInputModeManager::kUpdateUI) {
+       *update_ui = true;
+diff --git a/src/win32/tip/tip_edit_session.cc b/src/win32/tip/tip_edit_session.cc
+index b62fa1d..ec098f0 100644
+--- a/src/win32/tip/tip_edit_session.cc
++++ b/src/win32/tip/tip_edit_session.cc
+@@ -944,5 +944,6 @@ bool TipEditSession::OnOpenCloseChangedAsync(TipTextService* text_service) {
+         TipStatus::IsDisabledContext(context.get()) ||
+         TipStatus::IsEmptyContext(context.get())) return true;
+-    if (thread->manual_open().RequestRestore(open, thread->DesiredOpen())) {
++    if (!thread->GetInputModeManager()->IsProtectedScope() &&
++        thread->manual_open().RequestRestore(open, thread->DesiredOpen())) {
+       thread->sync().Move(revision);
+       if (OnSetFocusAsync(text_service, document_manager.get())) return true;

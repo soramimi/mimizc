@@ -76,10 +76,19 @@ class ManualOpen {
     return true;
   }
   std::optional<bool> desired;
+  // One correction per focus generation or successful explicit operation.
+  void ResetConflict() { attempted_ = false; }
+  bool RequestRestore(bool current, std::optional<bool> wanted) {
+    if (attempted_ || !wanted || current == *wanted) return false;
+    attempted_ = true;
+    return true;
+  }
+  bool writing_key = false;
 
  private:
   uint64_t issued_ = 0;
   uint64_t consumed_ = 0;
+  bool attempted_ = false;
 };
 
 // Bound to a TIP thread, never shared between input contexts. Delayed work
