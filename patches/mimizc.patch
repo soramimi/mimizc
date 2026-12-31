@@ -2475,3 +2475,215 @@ index 0a2ec2c..1fdd33d 100644
 +  const uint64_t operation_;
    const int32_t revision_;
  };
+diff --git a/src/win32/tip/tip_thread_context.h b/src/win32/tip/tip_thread_context.h
+index 31b09ab..a1c8b38 100644
+--- a/src/win32/tip/tip_thread_context.h
++++ b/src/win32/tip/tip_thread_context.h
+@@ -52,7 +52,18 @@ class TipThreadContext {
+ 
+   mimizc::ManualOpen& manual_open() { return manual_open_; }
++  bool manual() const { return manual_; }
++  bool controls_open() const { return manual_ || unified_; }
++  std::optional<bool> DesiredOpen() const {
++    return unified_ ? mimizc::SharedOpen::Value(shared_open_.Read())
++                    : manual_open_.desired;
++  }
++  bool RememberOpen(bool open, bool initial = false) {
++    if (unified_) return shared_open_.Publish(open, initial) != 0;
++    if (!initial || !manual_open_.desired) manual_open_.desired = open;
++    return true;
++  }
+   bool unified() const { return unified_; }
+   mimizc::SharedOpen& shared_open() { return shared_open_; }
+-  bool focus_pending() const { return unified_ && sync_.pending(); }
++  bool focus_pending() const { return controls_open() && sync_.pending(); }
+   mimizc::FocusSync& sync() { return sync_; }
+ 
+@@ -70,4 +81,5 @@ class TipThreadContext {
+   mimizc::FocusSync sync_;
+   mimizc::SharedOpen shared_open_;
++  bool manual_ = false;
+   bool unified_ = false;
+ 
+diff --git a/src/win32/tip/tip_thread_context.cc b/src/win32/tip/tip_thread_context.cc
+index a3b38a9..ecfd1fd 100644
+--- a/src/win32/tip/tip_thread_context.cc
++++ b/src/win32/tip/tip_thread_context.cc
+@@ -52,7 +52,9 @@ TipInputModeManager::Config GetConfig() {
+ 
+ TipThreadContext::TipThreadContext() : input_mode_manager_(GetConfig()) {
+-  unified_ = mimizc::InputControl::FromProfile(
+-                 SystemUtil::GetUserProfileDirectory()).unified &&
+-             shared_open_.Connect();
++  const auto config = mimizc::InputControl::FromProfile(
++      SystemUtil::GetUserProfileDirectory());
++  unified_ = config.unified && shared_open_.Connect();
++  manual_ = config.manual;
++  input_mode_manager_.SetManual(manual_);
+ }
+ 
+diff --git a/src/win32/tip/tip_input_mode_manager.h b/src/win32/tip/tip_input_mode_manager.h
+index 856ea04..a6c1590 100644
+--- a/src/win32/tip/tip_input_mode_manager.h
++++ b/src/win32/tip/tip_input_mode_manager.h
+@@ -112,4 +112,5 @@ class TipInputModeManager : public TipInputModeManagerImpl {
+   Action OnChangeOpenClose(bool new_open_close_mode);
+   // A live composition retains its effective state until the edit finishes.
++  void SetManual(bool enabled) { manual_ = enabled; }
+   void KeepCompositionOpen() { mozc_state_.open_close = true; }
+   Action OnChangeConversionMode(DWORD new_conversion_mode);
+@@ -131,4 +132,5 @@ class TipInputModeManager : public TipInputModeManagerImpl {
+ 
+  private:
++  bool manual_ = false;
+   bool use_global_mode_ = false;
+   StatePair mozc_state_;
+diff --git a/src/win32/tip/tip_input_mode_manager.cc b/src/win32/tip/tip_input_mode_manager.cc
+index 6fb5bd9..9fc8f2a 100644
+--- a/src/win32/tip/tip_input_mode_manager.cc
++++ b/src/win32/tip/tip_input_mode_manager.cc
+@@ -221,4 +221,9 @@ TipInputModeManager::Action TipInputModeManager::OnSetFocus(
+   input_scope_ = std::move(new_input_scopes);
+   mozc_state_ = GetOverriddenState(tsf_state_, input_scopes);
++  if (manual_) {
++    // Input scopes can still choose a script, but cannot toggle activation.
++    mozc_state_.open_close = tsf_state_.open_close &&
++                             !absl::c_contains(input_scopes, IS_PASSWORD);
++  }
+   if ((mozc_state_.open_close != prev_effective.open_close) ||
+       (mozc_state_.conversion_mode != prev_effective.conversion_mode)) {
+@@ -278,4 +283,9 @@ TipInputModeManager::Action TipInputModeManager::OnChangeInputScope(
+   input_scope_ = std::move(new_input_scopes);
+   mozc_state_ = GetOverriddenState(tsf_state_, input_scopes);
++  if (manual_) {
++    // Input scopes can still choose a script, but cannot toggle activation.
++    mozc_state_.open_close = tsf_state_.open_close &&
++                             !absl::c_contains(input_scopes, IS_PASSWORD);
++  }
+   if ((mozc_state_.open_close != prev_effective.open_close) ||
+       (mozc_state_.conversion_mode != prev_effective.conversion_mode)) {
+diff --git a/src/win32/tip/tip_text_service.cc b/src/win32/tip/tip_text_service.cc
+index 8cdd2bc..cb16092 100644
+--- a/src/win32/tip/tip_text_service.cc
++++ b/src/win32/tip/tip_text_service.cc
+@@ -752,5 +752,5 @@ class TipTextServiceImpl
+     }
+     TipUiHandler::OnFocusChange(this, document_manager.get());
+-    if (GetThreadContext()->unified()) {
++    if (GetThreadContext()->controls_open()) {
+       GetThreadContext()->IncrementFocusRevision();
+       TipEditSession::OnSetFocusAsync(this, document_manager.get());
+@@ -930,4 +930,5 @@ class TipTextServiceImpl
+   }
+   STDMETHODIMP OnItemClick(const wchar_t* description) override {
++    if (thread_context_->manual()) return S_OK;
+     // Change input mode to be consistent with MSIME 2012 on Windows 8.
+     const bool open =
+diff --git a/src/win32/tip/tip_edit_session.cc b/src/win32/tip/tip_edit_session.cc
+index 1fdd33d..22d8bf8 100644
+--- a/src/win32/tip/tip_edit_session.cc
++++ b/src/win32/tip/tip_edit_session.cc
+@@ -128,5 +128,5 @@ bool OnLayoutChangedAsyncImpl(TipTextService* text_service,
+ bool GetInputContext(TipTextService* service, ITfDocumentMgr* document,
+                      ITfContext** context) {
+-  const HRESULT hr = service->GetThreadContext()->unified()
++  const HRESULT hr = service->GetThreadContext()->controls_open()
+                          ? document->GetTop(context)
+                          : document->GetBase(context);
+@@ -199,5 +199,5 @@ void PublishSwitch(TipTextService* service, ITfContext* context, int32_t revisio
+                    TfEditCookie cookie, const Output& output) {
+   auto* thread = service->GetThreadContext();
+-  if (!thread || !thread->unified() || !output.has_status() ||
++  if (!thread || !thread->controls_open() || !output.has_status() ||
+       !IsCurrentFocus(service, context, revision)) return;
+   wil::com_ptr_nothrow<ITfRange> selection;
+@@ -211,5 +211,5 @@ void PublishSwitch(TipTextService* service, ITfContext* context, int32_t revisio
+     ReportSync(L"scope_error");
+   } else if (CanShare(context, scopes) && IsCurrentFocus(service, context, revision)) {
+-    ReportSync(thread->shared_open().Publish(output.status().activated())
++    ReportSync(thread->RememberOpen(output.status().activated())
+                    ? L"published" : L"publish_failed");
+   }
+@@ -231,6 +231,6 @@ class AsyncSetFocusEditSessionImpl final
+     auto* thread_context = text_service_->GetThreadContext();
+     if (!thread_context) return S_OK;
+-    if (thread_context->unified()) ReportSync(L"focus");
+-    if (thread_context->unified() &&
++    if (thread_context->controls_open()) ReportSync(L"focus");
++    if (thread_context->controls_open() &&
+         (!thread_context->focus_pending() ||
+          !IsCurrentFocus(text_service_.get(), context_.get(), revision_))) return S_OK;
+@@ -252,5 +252,5 @@ class AsyncSetFocusEditSessionImpl final
+     bool open = TipStatus::IsOpen(thread_manager);
+     bool changed = false;
+-    if (thread_context->unified()) {
++    if (thread_context->controls_open()) {
+       if (!IsCurrentFocus(text_service_.get(), context_.get(), revision_)) return S_OK;
+       if (!scopes_known && selection_range) scopes_known = IsFocusedNotepadBody();
+@@ -271,11 +271,11 @@ class AsyncSetFocusEditSessionImpl final
+       }
+       if (eligible) {
+-        auto& shared = thread_context->shared_open();
+-        auto desired = mimizc::SharedOpen::Value(shared.Read());
++        auto desired = thread_context->DesiredOpen();
+         auto decision = mimizc::DecideOpen(mimizc::OpenEvent::Focus, true, true,
+                                            false, open, open, desired);
+-        if (decision.publish && (input_scopes.empty() ||
++        if (decision.publish && (thread_context->manual() || input_scopes.empty() ||
+             (input_scopes.size() == 1 && input_scopes.front() == IS_DEFAULT))) {
+-          desired = mimizc::SharedOpen::Value(shared.Publish(open, true));
++          thread_context->RememberOpen(open, true);
++          desired = thread_context->DesiredOpen();
+           decision = mimizc::DecideOpen(mimizc::OpenEvent::Focus, true, true,
+                                         false, open, open, desired);
+@@ -386,5 +386,5 @@ class AsyncSwitchInputModeEditSessionImpl final
+     const HRESULT result = TipEditSessionImpl::UpdateContext(
+         text_service_.get(), context_.get(), write_cookie, output);
+-    if (result == S_OK)
++    if (result == S_OK && !text_service_->GetThreadContext()->manual())
+       PublishSwitch(text_service_.get(), context_.get(), revision_, write_cookie, output);
+     return result;
+@@ -800,5 +800,5 @@ void TipEditSession::ResumeAfterComposition(TipTextService* service,
+                                             ITfContext* context) {
+   auto* thread = service->GetThreadContext();
+-  if (!thread || !thread->unified() || !thread->sync().deferred()) return;
++  if (!thread || !thread->controls_open() || !thread->sync().deferred()) return;
+   const int32_t revision = thread->GetFocusRevision();
+   if (!IsCurrentFocus(service, context, revision) ||
+@@ -852,5 +852,5 @@ bool TipEditSession::OnSetFocusAsync(TipTextService* text_service,
+   // incoming focus. Defer until the notification has returned. The
+   // revision check rejects callbacks superseded by another focus move.
+-  const DWORD timing = text_service->GetThreadContext()->unified()
++  const DWORD timing = text_service->GetThreadContext()->controls_open()
+                            ? TF_ES_ASYNC
+                            : TF_ES_ASYNCDONTCARE;
+@@ -900,5 +900,5 @@ bool TipEditSession::OnModeChangedAsync(TipTextService* text_service) {
+ bool TipEditSession::OnOpenCloseChangedAsync(TipTextService* text_service) {
+   auto* thread = text_service->GetThreadContext();
+-  if (!thread || (thread->unified() && thread->sync().deferred())) {
++  if (!thread || (thread->controls_open() && thread->sync().deferred())) {
+     // Read the current Windows state when the composition ends.
+     return true;
+@@ -917,7 +917,11 @@ bool TipEditSession::OnOpenCloseChangedAsync(TipTextService* text_service) {
+     return false;
+   }
+-  return OnUpdateOnOffModeAsync(
+-      text_service, context.get(),
+-      TipStatus::IsOpen(text_service->GetThreadManager()));
++  const bool open = TipStatus::IsOpen(text_service->GetThreadManager());
++  if (thread->manual() && thread->DesiredOpen().value_or(open) != open) {
++    if (thread->focus_pending()) return true;
++    thread->sync().Move(thread->GetFocusRevision());
++    return OnSetFocusAsync(text_service, document_manager.get());
++  }
++  return OnUpdateOnOffModeAsync(text_service, context.get(), open);
+ }
+ 
+@@ -1081,4 +1085,7 @@ bool TipEditSession::SwitchInputModeAsync(TipTextService* text_service,
+   }
+ 
++  auto* thread = text_service->GetThreadContext();
++  if (thread->manual() && (mode == commands::DIRECT ||
++      !thread->GetInputModeManager()->GetEffectiveOpenClose())) return true;
+   Output output;
+   if (mode == commands::DIRECT) {

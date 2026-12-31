@@ -18,7 +18,7 @@ inline bool IsNotepadBody(std::wstring_view root, std::wstring_view parent,
          field == L"RichEditD2DPT" && multiline && !password;
 }
 
-// Version 1. Only unified is implemented in PLAN2. Future controls default off.
+// Version 1. Omitted switches default off.
 struct InputControl {
   bool unified = false;
   bool manual = false;
@@ -43,6 +43,7 @@ struct InputControl {
     if (text.starts_with("\xef\xbb\xbf")) text.remove_prefix(3);
     bool version = false;
     std::optional<bool> enabled;
+    std::optional<bool> manual_mode;
     while (!text.empty()) {
       auto line = text.substr(0, text.find('\n'));
       text.remove_prefix(line.size() + (line.size() < text.size()));
@@ -52,11 +53,14 @@ struct InputControl {
         version = true;
       } else if (!enabled && (line == "unified=true" || line == "unified=false")) {
         enabled = line == "unified=true";
+      } else if (!manual_mode && (line == "manual=true" || line == "manual=false")) {
+        manual_mode = line == "manual=true";
       } else {
         return {};  // Unknown version, duplicate or malformed key.
       }
     }
-    return {.unified = version && enabled.value_or(false)};
+    return {.unified = version && enabled.value_or(false),
+            .manual = version && manual_mode.value_or(false)};
   }
 };
 
