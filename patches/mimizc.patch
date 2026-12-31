@@ -3539,3 +3539,112 @@ index 0c5c294..1515716 100644
  }
  
  // Catch MouseButtonRelease event to toggle the CheckBoxes
+diff --git a/src/gui/config_dialog/config_dialog.cc b/src/gui/config_dialog/config_dialog.cc
+index 1515716..40f5acb 100644
+--- a/src/gui/config_dialog/config_dialog.cc
++++ b/src/gui/config_dialog/config_dialog.cc
+@@ -445,4 +445,6 @@ bool ConfigDialog::Update() {
+   if (!input->Prepare(controls))
+     return fail(tr("入力制御のキー、他の画面での変更、書き込み権限を確認してください。"));
++  const auto conflict = input->CheckKeys();
++  if (!conflict.isEmpty()) return fail(conflict);
+   const bool hotkey = IMEHotKeyDisabledCheckBox->isChecked();
+   if (hotkey != saved_hotkey_ && WinUtil::GetIMEHotKeyDisabled() != saved_hotkey_)
+@@ -466,13 +468,12 @@ bool ConfigDialog::Update() {
+     if (!input->Commit(controls)) return fail(tr("入力制御の保存または再読込に失敗しました。"));
+     saved << tr("入力制御");
+-  if (mimizc::InputControl::FromProfile(SystemUtil::GetUserProfileDirectory()).always_switch &&
+-      !FindWindowW(mimizc::kBrokerWindow, nullptr)) {
+-    if (!QProcess::startDetached(QCoreApplication::applicationDirPath() +
+-                                    "/mimizc_broker.exe", {"--mode=input_control"})) {
+-      QMessageBox::warning(this, windowTitle(), tr("broker を起動できませんでした。"));
++    mimizc::NotifyInputChange();
++    if (input->Value().unified && !FindWindowW(mimizc::kBrokerWindow, nullptr)) {
++      if (!QProcess::startDetached(QCoreApplication::applicationDirPath() +
++                                      "/mimizc_broker.exe", {"--mode=input_control"}))
++        return fail(tr("常駐プログラムを起動できませんでした。サインインし直してください。"));
++    } else {
++      mimizc::RefreshBroker(mimizc::kReloadKeys);
+     }
+-  } else {
+-    mimizc::RefreshBroker(mimizc::kReloadKeys);
+-  }
+   }
+   if (hotkey != saved_hotkey_) {
+diff --git a/src/win32/tip/tip_thread_context.h b/src/win32/tip/tip_thread_context.h
+index 5e6d75d..e7fc358 100644
+--- a/src/win32/tip/tip_thread_context.h
++++ b/src/win32/tip/tip_thread_context.h
+@@ -53,5 +53,8 @@ class TipThreadContext {
+   mimizc::ManualOpen& manual_open() { return manual_open_; }
+   bool manual() const { return manual_; }
+-  bool controls_open() const { return manual_ || unified_; }
++  bool controls_open() const { return reload_pending_ || manual_ || unified_; }
++  bool reload_pending() const { return reload_pending_; }
++  void QueueReload() { reload_pending_ = true; }
++  void ReloadInputControl();
+   std::optional<bool> DesiredOpen() const {
+     return manual_open_.Desired(unified_ ? &shared_open_ : nullptr);
+@@ -78,4 +81,5 @@ class TipThreadContext {
+   mimizc::FocusSync sync_;
+   mimizc::SharedOpen shared_open_;
++  bool reload_pending_ = false;
+   bool manual_ = false;
+   bool unified_ = false;
+diff --git a/src/win32/tip/tip_thread_context.cc b/src/win32/tip/tip_thread_context.cc
+index 3e67ba5..3462a76 100644
+--- a/src/win32/tip/tip_thread_context.cc
++++ b/src/win32/tip/tip_thread_context.cc
+@@ -52,7 +52,13 @@ TipInputModeManager::Config GetConfig() {
+ 
+ TipThreadContext::TipThreadContext() : input_mode_manager_(GetConfig()) {
++  ReloadInputControl();
++}
++
++void TipThreadContext::ReloadInputControl() {
++  reload_pending_ = false;
+   const auto config = mimizc::InputControl::FromProfile(
+       SystemUtil::GetUserProfileDirectory());
+   unified_ = config.unified && shared_open_.Connect();
++  if (manual_ != config.manual) manual_open_ = {};
+   manual_ = config.manual;
+   input_mode_manager_.SetManual(manual_);
+diff --git a/src/win32/tip/tip_text_service.cc b/src/win32/tip/tip_text_service.cc
+index 26c6a79..467cc1c 100644
+--- a/src/win32/tip/tip_text_service.cc
++++ b/src/win32/tip/tip_text_service.cc
+@@ -1375,4 +1375,15 @@ class TipTextServiceImpl
+ 
+     if (window_handle == self->task_window_handle_) {
++      if (message == mimizc::kReloadInput && self->thread_context_ && self->thread_mgr_) {
++        auto* thread = self->GetThreadContext();
++        thread->QueueReload();
++        thread->IncrementFocusRevision();
++        wil::com_ptr_nothrow<ITfDocumentMgr> doc;
++        if (SUCCEEDED(self->thread_mgr_->GetFocus(&doc))) {
++          if (doc) TipEditSession::OnSetFocusAsync(self, doc.get());
++          else thread->ReloadInputControl();
++        }
++        return 0;
++      }
+       if (message == mimizc::kQueryTip) return self->ActiveRevision();
+       if (message == mimizc::kApplyOpen) {
+diff --git a/src/win32/tip/tip_edit_session.cc b/src/win32/tip/tip_edit_session.cc
+index ec098f0..6ac3fbe 100644
+--- a/src/win32/tip/tip_edit_session.cc
++++ b/src/win32/tip/tip_edit_session.cc
+@@ -270,5 +270,5 @@ class AsyncSetFocusEditSessionImpl final
+       if (!scopes_known) ReportSync(selection_range ? L"scope_error" : L"no_selection");
+       const bool eligible = scopes_known && CanShare(context_.get(), input_scopes);
+-      const bool composing = eligible &&
++      const bool composing = (eligible || thread_context->reload_pending()) &&
+           TipCompositionUtil::GetComposition(context_.get(), read_cookie) != nullptr;
+       if (!thread_context->sync().Begin(revision_, composing)) {
+@@ -283,5 +283,6 @@ class AsyncSetFocusEditSessionImpl final
+         return S_OK;
+       }
+-      if (eligible) {
++      if (thread_context->reload_pending()) thread_context->ReloadInputControl();
++      if (eligible && thread_context->controls_open()) {
+         auto desired = thread_context->DesiredOpen();
+         auto decision = mimizc::DecideOpen(mimizc::OpenEvent::Focus, true, true,

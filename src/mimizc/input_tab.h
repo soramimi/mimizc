@@ -82,6 +82,31 @@ class InputTab final : public QScrollArea {
     changed_();
   }
   bool Dirty() const { return recover_ || Value() != saved_; }
+  QString CheckKeys() const {
+    const auto c = Value();
+    if (!Dirty() || !c.always_switch) return {};
+    if (!c.Valid()) return tr("キーの割り当てを確認してください。");
+    DWORD_PTR failed = 0;
+    if (HWND broker = FindWindowW(kBrokerWindow, nullptr)) {
+      WPARAM packed = c.keys[0] | (c.keys[1] << 8) | (c.keys[2] << 16);
+      if (!SendMessageTimeoutW(broker, kTrialKeys, packed, 0,
+                               SMTO_ABORTIFHUNG | SMTO_BLOCK, 1000, &failed))
+        return tr("常駐プログラムが応答しません。再起動してください。");
+    } else {
+      // The first enable has no broker yet. Release every trial registration.
+      for (char key : c.keys) {
+        if (!key) continue;
+        if (!RegisterHotKey(nullptr, 0x6721, kModifiers | MOD_NOREPEAT, key)) {
+          failed = key;
+          break;
+        }
+        UnregisterHotKey(nullptr, 0x6721);
+      }
+    }
+    if (!failed) return {};
+    return tr("Ctrl+Alt+Shift+%1 は登録できません。別のキーを選んでください。")
+        .arg(QChar(ushort(failed)));
+  }
   bool Prepare(PendingSettings& pending) const {
     if (!Dirty()) return true;
     const auto c = Value();
@@ -129,9 +154,12 @@ class InputTab final : public QScrollArea {
     const auto error = w ? UINT_PTR(GetPropW(w, kKeyError)) : 0;
     status_.setText(!saved_.always_switch ? tr("保存済みの常時切り替えはオフです。")
         : !w ? tr("常駐プログラムが停止しています。")
-        : failed ? tr("Ctrl+Alt+Shift+%1 の登録失敗（%2）。別のキーを選んでください。")
+        : failed ? tr("Ctrl+Alt+Shift+%1 の登録失敗（%2）。%3 別のキーを選んでください。")
                        .arg(QChar(ushort(failed))).arg(uint(error))
-        : tr("常駐中。前景アプリで Mimizc を確認できるときに登録します。"));
+                       .arg(GetPropW(w, kRegistered) ? tr("以前のキーで動作中です。")
+                                                   : tr("現在は未登録です。"))
+        : GetPropW(w, kRegistered) ? tr("常駐中。ショートカットを登録しました。")
+        : tr("未登録。前景アプリで Mimizc を確認できるときに登録します。"));
   }
   QString path_;
   std::function<void()> changed_;

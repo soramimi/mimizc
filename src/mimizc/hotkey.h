@@ -8,10 +8,18 @@ inline constexpr UINT kQueryTip = WM_APP + 40;
 inline constexpr UINT kApplyOpen = WM_APP + 41;
 inline constexpr UINT kRefreshKeys = WM_APP + 42;
 inline constexpr UINT kReloadKeys = WM_APP + 43;
+inline constexpr UINT kReloadInput = WM_APP + 44;
+inline constexpr UINT kTrialKeys = WM_APP + 45;
+inline constexpr wchar_t kRegistered[] = L"Mimizc.Registered";
 inline constexpr wchar_t kFailedKey[] = L"Mimizc.FailedKey";
 inline constexpr wchar_t kKeyError[] = L"Mimizc.KeyError";
 inline constexpr UINT kModifiers = MOD_CONTROL | MOD_ALT | MOD_SHIFT;
-inline constexpr UINT kKeys[] = {'I', 'O', 'J'};
+inline void NotifyInputChange() {
+  HWND w = nullptr;
+  const DWORD revision = GetTickCount() | 1u;
+  while ((w = FindWindowExW(HWND_MESSAGE, w, kTipWindow, nullptr)))
+    PostMessageW(w, kReloadInput, revision, 0);
+}
 
 inline void RefreshBroker(UINT message = kRefreshKeys) {
   if (HWND broker = FindWindowW(kBrokerWindow, nullptr))
