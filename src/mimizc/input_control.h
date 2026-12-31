@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -25,6 +26,45 @@ struct InputControl {
   bool always_switch = false;
   bool show_indicator = true;
 
+  // Virtual keys for Ctrl+Alt+Shift + A..Z. Zero means unassigned.
+  std::array<char, 3> keys{};  // on, off, toggle
+  bool operator==(const InputControl&) const = default;
+
+  bool Valid() const {
+    for (size_t i = 0; i < keys.size(); ++i) {
+      if (!keys[i]) continue;
+      if (keys[i] < 'A' || keys[i] > 'Z') return false;
+      for (size_t j = 0; j < i; ++j)
+        if (keys[j] == keys[i]) return false;
+    }
+    return !always_switch || (unified && (keys[2] || (keys[0] && keys[1])));
+  }
+
+  static constexpr std::array<std::string_view, 3> names{
+      "hotkey_on", "hotkey_off", "hotkey_toggle"};
+  std::string Encode() const {
+    if (!Valid()) return {};
+    std::string data = "version=1\n";
+    auto flag = [&](const char* name, bool value) {
+      data += name;
+      data += value ? "=true\n" : "=false\n";
+    };
+    flag("unified", unified);
+    flag("manual", manual);
+    flag("always_switch", always_switch);
+    flag("show_indicator", show_indicator);
+    for (size_t i = 0; i < keys.size(); ++i) {
+      data += names[i];
+      data += '=';
+      if (keys[i]) {
+        data += "Ctrl+Alt+Shift+";
+        data += keys[i];
+      }
+      data += '\n';
+    }
+    return data;
+  }
+
   static InputControl FromProfile(const std::string& utf8) {
     return Read(std::filesystem::path(std::u8string(utf8.begin(), utf8.end())));
   }
@@ -39,32 +79,44 @@ struct InputControl {
     return Parse(std::string_view(data.data(), file.gcount()));
   }
 
-  static InputControl Parse(std::string_view text) {
+  static InputControl Parse(std::string_view text, bool* recognized = nullptr) {
+    if (recognized) *recognized = false;
+    if (text.size() > 4096 || text.find('\0') != text.npos) return {};
     if (text.starts_with("\xef\xbb\xbf")) text.remove_prefix(3);
-    bool version = false;
-    std::optional<bool> enabled;
-    std::optional<bool> manual_mode;
-    std::optional<bool> always;
+    InputControl c;
+    unsigned seen = 0;
+    bool bad_key = false;
     while (!text.empty()) {
       auto line = text.substr(0, text.find('\n'));
       text.remove_prefix(line.size() + (line.size() < text.size()));
       if (line.ends_with('\r')) line.remove_suffix(1);
       if (line.empty() || line.front() == '#' || line.front() == ';') continue;
-      if (line == "version=1" && !version) {
-        version = true;
-      } else if (!enabled && (line == "unified=true" || line == "unified=false")) {
-        enabled = line == "unified=true";
-      } else if (!manual_mode && (line == "manual=true" || line == "manual=false")) {
-        manual_mode = line == "manual=true";
-      } else if (!always && (line == "always_switch=true" || line == "always_switch=false")) {
-        always = line == "always_switch=true";
-      } else {
-        return {};  // Unknown version, duplicate or malformed key.
+      auto eq = line.find('=');
+      if (eq == line.npos) return {};
+      auto name = line.substr(0, eq), value = line.substr(eq + 1);
+      unsigned bit = 0;
+      if (name == "version" && value == "1") bit = 1;
+      if (name == "unified") { bit = 2; c.unified = value == "true"; }
+      if (name == "manual") { bit = 4; c.manual = value == "true"; }
+      if (name == "always_switch") { bit = 8; c.always_switch = value == "true"; }
+      if (name == "show_indicator") { bit = 16; c.show_indicator = value != "false"; }
+      for (size_t i = 0; i < names.size(); ++i) {
+        if (name != names[i]) continue;
+        bit = 32u << i;
+        constexpr std::string_view prefix = "Ctrl+Alt+Shift+";
+        if (value.empty()) continue;
+        if (value.starts_with(prefix) && value.size() == prefix.size() + 1 &&
+            value.back() >= 'A' && value.back() <= 'Z') c.keys[i] = value.back();
+        else bad_key = true;
       }
+      if (!bit || (seen & bit)) return {};
+      seen |= bit;
     }
-    return {.unified = version && enabled.value_or(false),
-            .manual = version && manual_mode.value_or(false),
-            .always_switch = version && enabled.value_or(false) && always.value_or(false)};
+    if (!(seen & 1)) return {};
+    if (recognized) *recognized = true;
+    if (c.always_switch && !(seen & 224)) c.keys = {'I', 'O', 'J'};
+    if (bad_key || !c.Valid()) c.always_switch = false;
+    return c;
   }
 };
 
