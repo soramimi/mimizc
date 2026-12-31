@@ -117,31 +117,64 @@ class AppearanceTab final : public QWidget {
     form->addRow(&horizontal);
     form->addRow(&descriptions);
     form->addRow(&standard);
-    auto* reset = new QPushButton(tr("外観を初期化"));
-    form->addRow(reset);
+    form->addRow(&reset_);
+    warning_.setWordWrap(true);
+    form->addRow(&warning_);
     form->addRow(new QLabel(tr("変更は次の候補更新から適用。標準パネルでは OS の外観を使用します。")));
-    Load(Appearance::Read());
+    Reload();
     for (QComboBox* box : {&theme, &accent, &family})
       connect(box, &QComboBox::currentIndexChanged, this, changed);
     for (auto* box : {&points, &spacing})
       connect(box, &QSpinBox::valueChanged, this, changed);
     for (auto* box : {&horizontal, &descriptions, &standard})
       connect(box, &QCheckBox::toggled, this, changed);
-    connect(reset, &QPushButton::clicked, this, [this, changed] {
-      Load({});
+    connect(&reset_, &QPushButton::clicked, this, [this, changed] {
+      Reset();
       changed();
     });
   }
 
-  bool Save() const {
+  Appearance Value() const {
     return Appearance{theme.currentIndex(), family.currentData().toString(),
                       points.value(), spacing.value(),
                       horizontal.isChecked(), descriptions.isChecked(),
-                      standard.isChecked(), accent.currentData().toString()}.Save();
+                      standard.isChecked(), accent.currentData().toString()};
+  }
+  void Reload() {
+    image_ = FileImage::Read(Appearance::Path());
+    saved_ = Appearance::Read(&version_);
+    if (!image_.readable) version_ = -1;
+    recovery_ = false;
+    Load(saved_);
+    warning_.setText(version_ < 0 ? tr("未対応の版または破損を検出しました。外観を初期化して適用すると元ファイルを退避し、復旧します。")
+        : version_ == 0 ? tr("適用時に元ファイルを退避して現行版へ移行します。") : QString());
+  }
+  void Reset() {
+    recovery_ = version_ < 0;
+    if (recovery_) warning_.setText(tr("適用時に元ファイルを退避して復旧します。"));
+    Load({});
+  }
+  bool Dirty() const { return version_ == 0 || recovery_ || Value() != saved_; }
+  bool Prepare(PendingSettings& pending) const {
+    return !Dirty() || ((version_ >= 0 || recovery_) &&
+        pending.Prepare(Appearance::Path(), image_, Value().Encode(), version_ != 1));
+  }
+  bool Commit(PendingSettings& pending) {
+    if (!Dirty()) return true;
+    const auto value = Value();
+    if (!pending.Commit() || Appearance::Read() != value) return false;
+    Reload();
+    return true;
+  }
+  bool Save() {
+    PendingSettings pending;
+    return Prepare(pending) && Commit(pending);
   }
 
  private:
   void Load(const Appearance& a) {
+    if (accent.findData(a.accent) < 0) accent.addItem(a.accent, a.accent);
+    if (family.findData(a.family) < 0) family.addItem(a.family, a.family);
     theme.setCurrentIndex(a.theme);
     accent.setCurrentIndex(qMax(0, accent.findData(a.accent)));
     family.setCurrentIndex(qMax(0, family.findData(a.family)));
@@ -152,6 +185,12 @@ class AppearanceTab final : public QWidget {
     standard.setChecked(a.standard);
   }
   QComboBox theme, accent, family;
+  FileImage image_;
+  Appearance saved_;
+  int version_ = 1;
+  bool recovery_ = false;
+  QLabel warning_;
+  QPushButton reset_{tr("外観を初期化")};
   QSpinBox points, spacing;
   QCheckBox horizontal{tr("候補を横に並べる")};
   QCheckBox descriptions{tr("候補の説明を表示")};

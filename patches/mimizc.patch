@@ -3294,3 +3294,248 @@ index 48bb001..0c5c294 100644
 +  if (!input || !input->Prepare(pending) || !input->Commit(pending)) return false;
    if (mimizc::InputControl::FromProfile(SystemUtil::GetUserProfileDirectory()).always_switch &&
        !FindWindowW(mimizc::kBrokerWindow, nullptr)) {
+diff --git a/src/gui/config_dialog/config_dialog.h b/src/gui/config_dialog/config_dialog.h
+index 3713b6a..c379d9e 100644
+--- a/src/gui/config_dialog/config_dialog.h
++++ b/src/gui/config_dialog/config_dialog.h
+@@ -96,4 +96,8 @@ class ConfigDialog : public QDialog, private Ui::ConfigDialog {
+   // unconfigurable options with the GUI (e.g. composing_timeout_threshold_msec)
+   config::Config base_config_;
++  std::string saved_form_, saved_server_;
++  bool ready_ = false;
++  bool saved_hotkey_ = false;
++  bool saved_stats_ = false;
+   int initial_preedit_method_;
+   bool initial_use_keyboard_to_change_preedit_method_;
+diff --git a/src/gui/config_dialog/config_dialog.cc b/src/gui/config_dialog/config_dialog.cc
+index 0c5c294..1515716 100644
+--- a/src/gui/config_dialog/config_dialog.cc
++++ b/src/gui/config_dialog/config_dialog.cc
+@@ -326,7 +326,8 @@ ConfigDialog::ConfigDialog()
+   Reload();
+ 
+ #ifdef _WIN32
+-  IMEHotKeyDisabledCheckBox->setChecked(WinUtil::GetIMEHotKeyDisabled());
++  saved_hotkey_ = WinUtil::GetIMEHotKeyDisabled();
++  IMEHotKeyDisabledCheckBox->setChecked(saved_hotkey_);
+ #else   // _WIN32
+   IMEHotKeyDisabledCheckBox->setVisible(false);
+ #endif  // _WIN32
+@@ -334,6 +335,7 @@ ConfigDialog::ConfigDialog()
+   if constexpr (port::IsChannelDev()) {
+     usageStatsCheckBox->setEnabled(false);
+   }
++  EnableApplyButton();
+ }
+ 
+ bool ConfigDialog::SetConfig(const config::Config& config) {
+@@ -370,6 +372,7 @@ void ConfigDialog::Reload() {
+     QMessageBox::critical(this, windowTitle(),
+                           tr("Failed to get current config values."));
+   }
++  saved_server_ = config.SerializeAsString();
+   ConvertFromProto(config);
+ 
+   SelectAutoConversionSetting(static_cast<int>(config.use_auto_conversion()));
+@@ -378,13 +381,20 @@ void ConfigDialog::Reload() {
+   initial_use_keyboard_to_change_preedit_method_ =
+       config.use_keyboard_to_change_preedit_method();
+   initial_use_mode_indicator_ = config.use_mode_indicator();
++  config::Config form;
++  ConvertToProto(&form);
++  saved_form_ = form.SerializeAsString();
++  saved_stats_ = usageStatsCheckBox->isChecked();
++  ready_ = true;
+ }
+ 
+ bool ConfigDialog::Update() {
+   config::Config config;
+   ConvertToProto(&config);
+ 
+-  if (config.session_keymap() == config::Config::CUSTOM &&
++  const auto form = config.SerializeAsString();
++  const bool conversion = form != saved_form_;
++  if (conversion && config.session_keymap() == config::Config::CUSTOM &&
+       config.custom_keymap_table().empty()) {
+     QMessageBox::warning(this, windowTitle(),
+                          tr("The current custom keymap table is empty. "
+@@ -416,22 +426,45 @@ bool ConfigDialog::Update() {
+     }
+   }
+ 
+-  if (!SetConfig(config)) {
+-    QMessageBox::critical(this, windowTitle(), tr("Failed to update config"));
++  QStringList saved;
++  auto fail = [&](QString reason) {
++    EnableApplyButton();
++    if (!saved.isEmpty()) reason += tr("\n保存済み: %1").arg(saved.join(" / "));
++    QMessageBox::critical(this, windowTitle(), reason);
+     return false;
+-  }
++  };
+   auto* appearance = static_cast<mimizc::AppearanceTab*>(
+       configDialogTabWidget->findChild<QWidget*>("mimizcAppearance"));
+-  if (!appearance || !appearance->Save()) {
+-    QMessageBox::critical(this, windowTitle(), tr("外観設定を保存できませんでした。"));
+-    return false;
+-  }
+-
++  mimizc::PendingSettings style;
++  if (!appearance->Prepare(style))
++    return fail(tr("外観設定が変更されたか、書き込みできません。ファイルを確認してください。"));
+ #ifdef _WIN32
+   auto* input = static_cast<mimizc::InputTab*>(
+       configDialogTabWidget->findChild<QWidget*>("mimizcInput"));
+-  mimizc::PendingSettings pending;
+-  if (!input || !input->Prepare(pending) || !input->Commit(pending)) return false;
++  mimizc::PendingSettings controls;
++  if (!input->Prepare(controls))
++    return fail(tr("入力制御のキー、他の画面での変更、書き込み権限を確認してください。"));
++  const bool hotkey = IMEHotKeyDisabledCheckBox->isChecked();
++  if (hotkey != saved_hotkey_ && WinUtil::GetIMEHotKeyDisabled() != saved_hotkey_)
++    return fail(tr("Windows の IME キー設定が変更されました。設定画面を開き直してください。"));
++#endif
++  if (conversion) {
++    config::Config current;
++    if (!GetConfig(&current) || current.SerializeAsString() != saved_server_)
++      return fail(tr("変換設定を再確認できないか、他の画面で変更されています。"));
++    if (!SetConfig(config)) return fail(tr("変換設定を保存できません。"));
++    saved << tr("変換");
++    saved_form_ = form;
++    saved_server_ = GetConfig(&current) ? current.SerializeAsString() : form;
++  }
++  if (appearance->Dirty()) {
++    if (!appearance->Commit(style)) return fail(tr("外観の保存または再読込に失敗しました。"));
++    saved << tr("外観");
++  }
++#ifdef _WIN32
++  if (input->Dirty()) {
++    if (!input->Commit(controls)) return fail(tr("入力制御の保存または再読込に失敗しました。"));
++    saved << tr("入力制御");
+   if (mimizc::InputControl::FromProfile(SystemUtil::GetUserProfileDirectory()).always_switch &&
+       !FindWindowW(mimizc::kBrokerWindow, nullptr)) {
+     if (!QProcess::startDetached(QCoreApplication::applicationDirPath() +
+@@ -441,11 +474,11 @@ bool ConfigDialog::Update() {
+   } else {
+     mimizc::RefreshBroker(mimizc::kReloadKeys);
+   }
+-  if (!WinUtil::SetIMEHotKeyDisabled(IMEHotKeyDisabledCheckBox->isChecked())) {
+-    // Do not show any dialog here, since this operation will not fail
+-    // in almost all cases.
+-    // TODO(taku): better to show dialog?
+-    LOG(ERROR) << "Failed to update IME HotKey status";
++  }
++  if (hotkey != saved_hotkey_) {
++    if (!WinUtil::SetIMEHotKeyDisabled(hotkey))
++      return fail(tr("Windows の IME キー設定を保存できません。"));
++    saved_hotkey_ = hotkey;
+   }
+ #endif  // _WIN32
+ 
+@@ -461,6 +494,11 @@ bool ConfigDialog::Update() {
+   }
+ #endif  // __APPLE__
+ 
++  if (usageStatsCheckBox->isChecked() != saved_stats_) {
++    GetSendStatsCheckBox();
++    saved_stats_ = usageStatsCheckBox->isChecked();
++  }
++  EnableApplyButton();
+   return true;
+ }
+ 
+@@ -697,7 +735,6 @@ void ConfigDialog::ConvertToProto(config::Config* config) const {
+       static_cast<uint32_t>(suggestionsSizeSpinBox->value()));
+ 
+   // tab5
+-  GetSendStatsCheckBox();
+   GET_CHECKBOX(incognitoModeCheckBox, incognito_mode);
+   GET_CHECKBOX(presentationModeCheckBox, presentation_mode);
+ 
+@@ -777,6 +814,7 @@ void ConfigDialog::EditKeymap() {
+     custom_keymap_table_ = output;
+     // set keymapSettingComboBox to "Custom keymap"
+     keymapSettingComboBox->setCurrentIndex(0);
++    EnableApplyButton();
+   }
+ }
+ 
+@@ -784,6 +822,7 @@ void ConfigDialog::EditRomanTable() {
+   std::string output;
+   if (gui::RomanTableEditorDialog::Show(this, custom_roman_table_, &output)) {
+     custom_roman_table_ = output;
++    EnableApplyButton();
+   }
+ }
+ 
+@@ -810,6 +849,18 @@ void ConfigDialog::SelectSuggestionSetting(int state) {
+ }
+ 
+ void ConfigDialog::ResetToDefaults() {
++  auto* page = configDialogTabWidget->currentWidget();
++  if (page->objectName() == "mimizcAppearance") {
++    static_cast<mimizc::AppearanceTab*>(page)->Reset();
++    EnableApplyButton();
++    return;
++  }
++#ifdef _WIN32
++  if (page->objectName() == "mimizcInput") {
++    static_cast<mimizc::InputTab*>(page)->Reset();
++    return;
++  }
++#endif
+   const QString message =
+       tr("When you reset %1 settings, any changes "
+          "you've made will be reverted to the default settings. "
+@@ -826,7 +877,29 @@ void ConfigDialog::ResetToDefaults() {
+                             QMessageBox::Cancel)) {
+     // TODO(taku): remove the dependency to config::ConfigHandler
+     // nice to have GET_DEFAULT_CONFIG command
+-    ConvertFromProto(config::ConfigHandler::DefaultConfig());
++    // Only copy the current page's defaults into the edited form.
++    config::Config before;
++    ConvertToProto(&before);
++    const auto base = base_config_;
++    const auto defaults = config::ConfigHandler::DefaultConfig();
++    ConvertFromProto(defaults);
++    std::vector<std::pair<QWidget*, int>> values;
++    for (auto* box : page->findChildren<QCheckBox*>())
++      values.emplace_back(box, box->isChecked());
++    for (auto* box : page->findChildren<QComboBox*>())
++      if (!characterFormEditor->isAncestorOf(box))
++        values.emplace_back(box, box->currentIndex());
++    for (auto* box : page->findChildren<QSpinBox*>())
++      values.emplace_back(box, box->value());
++    ConvertFromProto(before);
++    base_config_ = base;
++    for (auto [widget, value] : values) {
++      if (auto* box = qobject_cast<QCheckBox*>(widget)) box->setChecked(value);
++      if (auto* box = qobject_cast<QComboBox*>(widget)) box->setCurrentIndex(value);
++      if (auto* box = qobject_cast<QSpinBox*>(widget)) box->setValue(value);
++    }
++    if (page->isAncestorOf(characterFormEditor)) characterFormEditor->Load(defaults);
++    EnableApplyButton();
+   }
+ }
+ 
+@@ -837,7 +910,19 @@ void ConfigDialog::LaunchAdministrationDialog() {
+ }
+ 
+ void ConfigDialog::EnableApplyButton() {
+-  configDialogButtonBox->button(QDialogButtonBox::Apply)->setEnabled(true);
++  if (!ready_) return;
++  config::Config form;
++  ConvertToProto(&form);
++  auto* appearance = static_cast<mimizc::AppearanceTab*>(
++      configDialogTabWidget->findChild<QWidget*>("mimizcAppearance"));
++  bool dirty = appearance->Dirty() || saved_form_ != form.SerializeAsString() ||
++               saved_stats_ != usageStatsCheckBox->isChecked();
++#ifdef _WIN32
++  auto* input = static_cast<mimizc::InputTab*>(
++      configDialogTabWidget->findChild<QWidget*>("mimizcInput"));
++  dirty |= input->Dirty() || saved_hotkey_ != IMEHotKeyDisabledCheckBox->isChecked();
++#endif
++  configDialogButtonBox->button(QDialogButtonBox::Apply)->setEnabled(dirty);
+ }
+ 
+ // Catch MouseButtonRelease event to toggle the CheckBoxes
