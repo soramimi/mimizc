@@ -3214,3 +3214,83 @@ index ce88ca9..48bb001 100644
 +  }
    if (!WinUtil::SetIMEHotKeyDisabled(IMEHotKeyDisabledCheckBox->isChecked())) {
      // Do not show any dialog here, since this operation will not fail
+diff --git a/src/gui/config_dialog/config_dialog.cc b/src/gui/config_dialog/config_dialog.cc
+index 48bb001..0c5c294 100644
+--- a/src/gui/config_dialog/config_dialog.cc
++++ b/src/gui/config_dialog/config_dialog.cc
+@@ -35,5 +35,5 @@
+ #include <QLabel>
+ #include <QProcess>
+-#include "mimizc/hotkey.h"
++#include "mimizc/input_tab.h"
+ #include "base/system_util.h"
+ #include "mimizc/input_control.h"
+@@ -318,27 +318,8 @@ ConfigDialog::ConfigDialog()
+ #ifdef _WIN32
+   const auto profile = SystemUtil::GetUserProfileDirectory();
+-  const auto control = mimizc::InputControl::FromProfile(profile);
+-  if (control.always_switch) {
+-    const HWND broker = FindWindowW(mimizc::kBrokerWindow, nullptr);
+-    const auto failed = reinterpret_cast<UINT_PTR>(GetPropW(broker, mimizc::kFailedKey));
+-    if (!broker || failed) {
+-      const auto error = reinterpret_cast<UINT_PTR>(GetPropW(broker, mimizc::kKeyError));
+-      const auto message = !broker
+-          ? tr("常時切り替えの broker が停止中です。適用で起動します。")
+-          : tr("Ctrl+Alt+Shift+%1 を登録できません（エラー %2）。競合解消後に適用してください。")
+-                .arg(QChar(static_cast<ushort>(failed))).arg(static_cast<uint>(error));
+-      auto* label = new QLabel(message, appearance);
+-      label->setWordWrap(true);
+-      appearance->layout()->addWidget(label);
+-    }
+-  }
+-  if (control.manual) {
+-    auto* manual = new QCheckBox(
+-        tr("完全手動切替を使用する（解除は再サインイン後に反映）"), appearance);
+-    manual->setObjectName("mimizcManual");
+-    manual->setChecked(true);
+-    appearance->layout()->addWidget(manual);
+-    connect(manual, &QCheckBox::toggled, this, [this] { EnableApplyButton(); });
+-  }
++  auto* input = new mimizc::InputTab(
++      profile.empty() ? QString() : QString::fromStdString(profile) + "/input_control.ini",
++      [this] { EnableApplyButton(); });
++  configDialogTabWidget->addTab(input, tr("Mimizc 入力制御"));
+ #endif
+   configDialogTabWidget->addTab(appearance, tr("Mimizc 外観"));
+@@ -448,32 +429,8 @@ bool ConfigDialog::Update() {
+ 
+ #ifdef _WIN32
+-  if (auto* manual = appearance->findChild<QCheckBox*>("mimizcManual");
+-      manual && manual->isEnabled() && !manual->isChecked()) {
+-    const auto profile = SystemUtil::GetUserProfileDirectory();
+-    QFile file(QString::fromUtf8(profile.data(), profile.size()) + "/input_control.ini");
+-    const auto disable = [&]() {
+-      if (profile.empty() || !file.open(QIODevice::ReadOnly)) return false;
+-      auto bytes = file.read(4097);
+-      if (file.error() != QFileDevice::NoError || bytes.size() > 4096 ||
+-          !mimizc::InputControl::Parse({bytes.constData(), size_t(bytes.size())}).manual)
+-        return false;
+-      file.close();
+-      int start = bytes.startsWith("\xef\xbb\xbf") ? 3 : 0;
+-      while (start < bytes.size() && !bytes.mid(start).startsWith("manual=true")) {
+-        start = bytes.indexOf('\n', start) + 1;
+-        if (!start) return false;
+-      }
+-      if (start >= bytes.size()) return false;
+-      bytes.replace(start, 11, "manual=false");
+-      QSaveFile out(file.fileName());
+-      return out.open(QIODevice::WriteOnly) && out.write(bytes) == bytes.size() &&
+-             out.commit();
+-    };
+-    if (!disable()) {
+-      QMessageBox::critical(this, windowTitle(), tr("\u624b\u52d5\u5207\u66ff\u8a2d\u5b9a\u3092\u4fdd\u5b58\u3067\u304d\u307e\u305b\u3093\u3067\u3057\u305f\u3002"));
+-      return false;
+-    }
+-    manual->setEnabled(false);
+-  }
++  auto* input = static_cast<mimizc::InputTab*>(
++      configDialogTabWidget->findChild<QWidget*>("mimizcInput"));
++  mimizc::PendingSettings pending;
++  if (!input || !input->Prepare(pending) || !input->Commit(pending)) return false;
+   if (mimizc::InputControl::FromProfile(SystemUtil::GetUserProfileDirectory()).always_switch &&
+       !FindWindowW(mimizc::kBrokerWindow, nullptr)) {

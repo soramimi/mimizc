@@ -1,4 +1,5 @@
 #include "mimizc/appearance.h"
+#include "mimizc/input_tab.h"
 #include <QApplication>
 #include <QTemporaryDir>
 #include <cassert>
@@ -14,6 +15,19 @@ int main(int argc, char** argv) {
   QTemporaryDir dir;
   assert(dir.isValid());
   QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, dir.path());
+  const auto ini = dir.filePath("input_control.ini");
+  InputTab input(ini, [] {});
+  assert(!input.Dirty() && !QFile::exists(ini));
+  auto boxes = input.findChildren<QCheckBox*>();
+  assert(boxes.size() == 4 && !boxes[2]->isEnabled());
+  boxes[0]->click();
+  boxes[2]->click();
+  assert(!input.Value().Valid());
+  auto keys = input.findChildren<QComboBox*>();
+  keys[2]->setCurrentIndex(10);
+  assert(input.Value().Valid());
+  boxes[0]->click();
+  assert(!input.Value().always_switch && input.Value().keys[2] == 'J');
   const auto path = Appearance::Path();
   assert(QDir().mkpath(QFileInfo(path).path()));
   assert(Appearance::Read() == Appearance{} && !QFile::exists(path));
