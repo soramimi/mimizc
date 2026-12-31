@@ -1,11 +1,39 @@
 #include "mimizc/appearance.h"
 #include "mimizc/input_tab.h"
 #include <QApplication>
+#include <QAccessible>
+#include <QKeyEvent>
+#include <QScrollBar>
 #include <QProcess>
 #include <QTemporaryDir>
 #include <cassert>
+#include <cstdio>
 
 using namespace mimizc;
+// Run two independent consumers without notifying the user's installed TIP.
+LRESULT CALLBACK Receive(HWND w, UINT message, WPARAM wp, LPARAM lp) {
+  if (message == kReloadInput && wp) {
+    PostQuitMessage(0);
+    return 0;
+  }
+  if (message == WM_TIMER) PostQuitMessage(1);
+  return DefWindowProcW(w, message, wp, lp);
+}
+int Listen(const QString& path, const std::wstring& name) {
+  WNDCLASSW wc{};
+  wc.hInstance = GetModuleHandleW(nullptr);
+  wc.lpszClassName = name.c_str();
+  wc.lpfnWndProc = Receive;
+  if (!RegisterClassW(&wc)) return 1;
+  HWND w = CreateWindowW(name.c_str(), L"", 0, 0, 0, 0, 0, HWND_MESSAGE,
+                         nullptr, wc.hInstance, nullptr);
+  if (!w || !SetTimer(w, 1, 10000, nullptr)) return 1;
+  puts("ready");
+  fflush(stdout);
+  MSG msg{};
+  while (GetMessageW(&msg, nullptr, 0, 0) > 0) DispatchMessageW(&msg);
+  return msg.wParam || !InputTab(path, [] {}).Value().manual;
+}
 void Write(const QString& path, const QByteArray& bytes) {
   QFile file(path);
   assert(file.open(QIODevice::WriteOnly) && file.write(bytes) == bytes.size());
@@ -13,6 +41,7 @@ void Write(const QString& path, const QByteArray& bytes) {
 
 int main(int argc, char** argv) {
   QApplication app(argc, argv);
+  if (argc == 3) return Listen(app.arguments()[1], app.arguments()[2].toStdWString());
   if (argc == 2) {
     InputTab restored(app.arguments().at(1), [] {});
     const auto v = restored.Value();
@@ -42,13 +71,33 @@ int main(int argc, char** argv) {
   QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, dir.path());
   const auto ini = dir.filePath("input_control.ini");
   InputTab input(ini, [] {});
+  input.setAttribute(Qt::WA_DontShowOnScreen);
+  input.resize(460, 360);
+  input.show();
+  app.processEvents();
+  assert(input.horizontalScrollBar()->maximum() == 0);
   assert(!input.Dirty() && !QFile::exists(ini));
   auto boxes = input.findChildren<QCheckBox*>();
   assert(boxes.size() == 4 && !boxes[2]->isEnabled());
-  boxes[0]->click();
+  assert(boxes[0]->nextInFocusChain() == boxes[1] ||
+         boxes[0]->nextInFocusChain()->focusPolicy() == Qt::NoFocus);
+  QKeyEvent press(QEvent::KeyPress, Qt::Key_Space, Qt::NoModifier);
+  QKeyEvent release(QEvent::KeyRelease, Qt::Key_Space, Qt::NoModifier);
+  QApplication::sendEvent(boxes[0], &press);
+  QApplication::sendEvent(boxes[0], &release);
+  assert(boxes[0]->isChecked() && boxes[2]->isEnabled());
   boxes[2]->click();
   assert(!input.Value().Valid());
   auto keys = input.findChildren<QComboBox*>();
+  for (auto* box : keys) {
+    auto* a = QAccessible::queryAccessibleInterface(box);
+    assert(a && !a->text(QAccessible::Name).isEmpty());
+    assert(box->width() >= box->minimumSizeHint().width());
+  }
+  for (auto* box : boxes) {
+    auto* a = QAccessible::queryAccessibleInterface(box);
+    assert(a && !a->text(QAccessible::Name).isEmpty());
+  }
   keys[2]->setCurrentIndex(10);
   assert(input.Value().Valid());
   boxes[0]->click();
@@ -57,12 +106,23 @@ int main(int argc, char** argv) {
   boxes[1]->click();
   boxes[2]->click();
   boxes[3]->click();
+  const auto name = QString("Mimizc.Settings.Test.%1").arg(GetCurrentProcessId());
+  QProcess clients[2];
+  for (auto& client : clients) {
+    client.start(app.applicationFilePath(), {ini, name});
+    assert(client.waitForReadyRead(10000));
+  }
   {
     PendingSettings pending;
     assert(input.Prepare(pending) && input.Commit(pending));
     assert(!input.Dirty());
   }
   const auto applied = FileImage::Read(ini);
+  NotifyInputChange(name.toStdWString().c_str());
+  for (auto& client : clients) {
+    assert(client.waitForFinished(10000) || client.state() == QProcess::NotRunning);
+    assert(client.exitStatus() == QProcess::NormalExit && !client.exitCode());
+  }
   {
     InputTab cancelled(ini, [] {});
     cancelled.Reset();

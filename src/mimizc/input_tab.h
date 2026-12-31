@@ -18,6 +18,7 @@ class InputTab final : public QScrollArea {
   InputTab(const QString& path, std::function<void()> changed)
       : path_(path), changed_(std::move(changed)) {
     setObjectName("mimizcInput");
+    setAccessibleName(tr("Mimizc 入力制御"));
     auto* body = new QWidget;
     auto* form = new QFormLayout(body);
     form->setRowWrapPolicy(QFormLayout::WrapLongRows);
@@ -31,11 +32,14 @@ class InputTab final : public QScrollArea {
     form->addRow(&manual_);
     explain(tr("アプリによる自動切り替えを抑え、キー操作で切り替えます。タスクバーのクリックは無効です。IME 禁止欄・パスワード欄では復元せず、Windows API の戻り値は変更しません。"));
     form->addRow(&always_);
+    always_.setAccessibleDescription(tr("統一コンテキストモードを有効にすると選択できます。"));
+    manual_.setAccessibleDescription(tr("キー操作で切り替えます。IME 禁止欄とパスワード欄では復元しません。"));
     explain(tr("入力欄の外でも次の入力状態を指定できます。統一コンテキストモードが必要です。"));
     const QString labels[] = {tr("オン"), tr("オフ"), tr("反転")};
     for (int i = 0; i < 3; ++i) {
       auto& box = keys_[i];
       box.setAccessibleName(labels[i] + tr("のショートカット"));
+      box.setAccessibleDescription(tr("Ctrl+Alt+Shift と英字を選択。先頭の項目で割り当てを解除します。"));
       box.addItem(tr("割り当てなし"), 0);
       for (int c = 'A'; c <= 'Z'; ++c)
         box.addItem(QStringLiteral("Ctrl+Alt+Shift+") + QChar(c), c);
@@ -49,9 +53,17 @@ class InputTab final : public QScrollArea {
       form->addRow(label);
     }
     auto* reset = new QPushButton(tr("入力制御を初期化"));
+    reset->setAutoDefault(false);
     form->addRow(reset);
     setWidget(body);
     setWidgetResizable(true);
+    setTabOrder(&unified_, &manual_);
+    setTabOrder(&manual_, &always_);
+    setTabOrder(&always_, &keys_[0]);
+    setTabOrder(&keys_[0], &keys_[1]);
+    setTabOrder(&keys_[1], &keys_[2]);
+    setTabOrder(&keys_[2], &indicator_);
+    setTabOrder(&indicator_, reset);
     for (auto* box : {&unified_, &manual_, &always_, &indicator_})
       connect(box, &QCheckBox::toggled, this, [this] { Change(); });
     connect(reset, &QPushButton::clicked, this, [this] { Reset(); });

@@ -14,10 +14,10 @@ inline constexpr wchar_t kRegistered[] = L"Mimizc.Registered";
 inline constexpr wchar_t kFailedKey[] = L"Mimizc.FailedKey";
 inline constexpr wchar_t kKeyError[] = L"Mimizc.KeyError";
 inline constexpr UINT kModifiers = MOD_CONTROL | MOD_ALT | MOD_SHIFT;
-inline void NotifyInputChange() {
+inline void NotifyInputChange(const wchar_t* target_class = kTipWindow) {
   HWND w = nullptr;
   const DWORD revision = GetTickCount() | 1u;
-  while ((w = FindWindowExW(HWND_MESSAGE, w, kTipWindow, nullptr)))
+  while ((w = FindWindowExW(HWND_MESSAGE, w, target_class, nullptr)))
     PostMessageW(w, kReloadInput, revision, 0);
 }
 
