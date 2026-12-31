@@ -3030,3 +3030,70 @@ index a1c8b38..5e6d75d 100644
 +    return manual_open_.Remember(unified_ ? &shared_open_ : nullptr, open, initial);
    }
    bool unified() const { return unified_; }
+diff --git a/src/win32/tip/BUILD.bazel b/src/win32/tip/BUILD.bazel
+index 922cd0c..027ec26 100644
+--- a/src/win32/tip/BUILD.bazel
++++ b/src/win32/tip/BUILD.bazel
+@@ -214,4 +214,6 @@ mozc_cc_library(
+         ":tip_lang_bar",
+         ":tip_lang_bar_callback",
++        "//mimizc:input_control",
++        "//win32/base:tsf_profile",
+         ":tip_preferred_touch_keyboard",
+         ":tip_private_context_h",
+diff --git a/src/win32/tip/tip_text_service.cc b/src/win32/tip/tip_text_service.cc
+index cb16092..de761b9 100644
+--- a/src/win32/tip/tip_text_service.cc
++++ b/src/win32/tip/tip_text_service.cc
+@@ -33,4 +33,6 @@
+ #include <ime.h>
+ #include <msctf.h>
++#include "mimizc/hotkey.h"
++#include "win32/base/tsf_profile.h"
+ #include <objbase.h>
+ #include <wil/com.h>
+@@ -150,6 +152,5 @@ constexpr GUID kTipFunctionProvider = {
+ 
+ constexpr char kHelpUrl[] = "https://github.com/google/mozc";
+-constexpr wchar_t kTaskWindowClassName[] =
+-    L"Mozc Immersive Task Message Window";
++constexpr auto& kTaskWindowClassName = mimizc::kTipWindow;
+ 
+ // {F16B7D92-84B0-4AC6-A35B-06EA77180A18}
+@@ -780,5 +781,8 @@ class TipTextServiceImpl
+ 
+   // ITfKeyEventSink
+-  STDMETHODIMP OnSetFocus(BOOL foreground) override { return S_OK; }
++  STDMETHODIMP OnSetFocus(BOOL foreground) override {
++    if (thread_context_ && thread_context_->unified()) mimizc::RefreshBroker();
++    return S_OK;
++  }
+   STDMETHODIMP OnTestKeyDown(ITfContext* context, WPARAM wparam, LPARAM lparam,
+                              BOOL* eaten) override {
+@@ -1324,4 +1328,20 @@ class TipTextServiceImpl
+   }
+ 
++  DWORD ActiveRevision() {
++    if (!thread_context_ || !thread_context_->unified() ||
++        GetWindowThreadProcessId(GetForegroundWindow(), nullptr) != GetCurrentThreadId())
++      return 0;
++    wil::com_ptr_nothrow<ITfInputProcessorProfileMgr> profiles;
++    TF_INPUTPROCESSORPROFILE profile{};
++    if (FAILED(CoCreateInstance(CLSID_TF_InputProcessorProfiles, nullptr,
++                                CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&profiles))) ||
++        profiles->GetActiveProfile(GUID_TFCAT_TIP_KEYBOARD, &profile) != S_OK ||
++        profile.dwProfileType != TF_PROFILETYPE_INPUTPROCESSOR ||
++        !IsEqualGUID(profile.clsid, TsfProfile::GetTextServiceGuid()) ||
++        !IsEqualGUID(profile.guidProfile, TsfProfile::GetProfileGuid()) ||
++        !thread_context_) return 0;
++    return static_cast<DWORD>(thread_context_->GetFocusRevision()) + 1;
++  }
++
+   HRESULT InitTaskWindow() {
+     if (::IsWindow(task_window_handle_)) {
+@@ -1354,4 +1374,5 @@ class TipTextServiceImpl
+ 
+     if (window_handle == self->task_window_handle_) {
++      if (message == mimizc::kQueryTip) return self->ActiveRevision();
+       if (message == kUpdateUIMessage) {
+         self->OnUpdateUI();
