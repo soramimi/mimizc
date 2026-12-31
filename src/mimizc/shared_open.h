@@ -77,9 +77,15 @@ class SharedOpen {
     return (snapshot & 1) != 0;
   }
 
-  // Initial focus races are resolved by first writer wins. Explicit commands
-  // publish an absolute value, never a read/modify/write toggle.
+  // Initial focus races are resolved by first writer wins.
   uint64_t Publish(bool open, bool initial = false) {
+    return Update(open, initial);
+  }
+  // Recompute against the latest snapshot on each compare/exchange retry.
+  uint64_t Toggle() { return Update(std::nullopt, false); }
+
+ private:
+  uint64_t Update(std::optional<bool> open, bool initial) {
     if (!word_) return 0;
     uint64_t old = Read();
     for (int attempt = 0; attempt < 16; ++attempt) {
@@ -91,7 +97,7 @@ class SharedOpen {
         tag = static_cast<uint64_t>(time.dwLowDateTime | 1u) << 32;
       }
       const uint64_t next = tag | ((static_cast<uint32_t>(old) & ~1u) + 2u) |
-                            static_cast<unsigned>(open);
+                            static_cast<unsigned>(open.value_or(!(old & 1)));
       const uint64_t seen = InterlockedCompareExchange64(word_, next, old);
       if (seen == old) return next;
       old = seen;
@@ -99,7 +105,6 @@ class SharedOpen {
     return 0;
   }
 
- private:
   static constexpr DWORD kAccess = FILE_MAP_READ | FILE_MAP_WRITE | READ_CONTROL;
 
   static bool IsLogonOnly(HANDLE mapping, PSID sid) {

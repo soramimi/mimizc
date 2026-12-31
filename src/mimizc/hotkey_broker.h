@@ -4,6 +4,49 @@
 #include "shared_open.h"
 
 namespace mimizc {
+class HotkeySet {
+ public:
+  HotkeySet() = default;
+  HotkeySet(const HotkeySet&) = delete;
+  HotkeySet& operator=(const HotkeySet&) = delete;
+  ~HotkeySet() { Clear(); }
+
+  void Clear() {
+    while (count_) UnregisterHotKey(window_, first_ + --count_);
+    target_ = {};
+  }
+  bool Register(HWND window, ForegroundTip target) {
+    Clear();
+    if (!target.window) return false;
+    window_ = window;
+    first_ = first_ >= 0xbff8 ? 1 : first_ + 3;
+    for (UINT key : kKeys) {
+      if (!RegisterHotKey(window, first_ + count_, kModifiers | MOD_NOREPEAT, key)) {
+        const DWORD error = GetLastError();
+        Clear();
+        SetLastError(error);
+        return false;
+      }
+      ++count_;
+    }
+    target_ = target;
+    return true;
+  }
+  ForegroundTip target() const { return target_; }
+  uint64_t Handle(SharedOpen& shared, ForegroundTip current, WPARAM id, LPARAM key) {
+    if (!count_ || current != target_ || id < first_ || id >= first_ + count_ ||
+        LOWORD(key) != kModifiers || HIWORD(key) != kKeys[id - first_]) return 0;
+    if (id == first_ + 2) return shared.Toggle();
+    return shared.Publish(id == first_);
+  }
+
+ private:
+  ForegroundTip target_;
+  HWND window_ = nullptr;
+  UINT first_ = 0;
+  UINT count_ = 0;
+};
+
 // One owner on the prelauncher's message thread per interactive logon.
 class HotkeyBroker {
  public:
@@ -11,6 +54,7 @@ class HotkeyBroker {
   HotkeyBroker(const HotkeyBroker&) = delete;
   HotkeyBroker& operator=(const HotkeyBroker&) = delete;
   ~HotkeyBroker() {
+    keys_.Clear();
     if (window_) DestroyWindow(window_);
     if (atom_) UnregisterClassW(kBrokerWindow, GetModuleHandleW(nullptr));
     if (mutex_) CloseHandle(mutex_);
@@ -50,6 +94,9 @@ class HotkeyBroker {
     window_ = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
         kBrokerWindow, L"", WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, wc.hInstance, this);
     if (!window_) return 1;
+    enabled_ = InputControl::FromProfile(profile_).always_switch;
+    if (!SetTimer(window_, 1, 200, nullptr)) return 1;
+    Refresh();
     MSG msg{};
     int status;
     while ((status = GetMessageW(&msg, nullptr, 0, 0)) > 0) {
@@ -60,10 +107,34 @@ class HotkeyBroker {
   }
 
  private:
+  void Refresh() {
+    const auto tip = enabled_ ? QueryForegroundTip() : ForegroundTip{};
+    if (tip == keys_.target()) return;
+    keys_.Clear();
+    if (tip.window) keys_.Register(window_, tip);
+  }
+  void OnHotkey(WPARAM id, LPARAM key) {
+    if (!enabled_) return;
+    auto tip = QueryForegroundTip();
+    const auto snapshot = keys_.Handle(shared_, tip, id, key);
+    if (snapshot)
+      PostMessageW(tip.window, kApplyOpen, tip.revision, static_cast<DWORD>(snapshot));
+  }
   static LRESULT CALLBACK WindowProc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
     if (msg == WM_NCCREATE) {
       auto* cs = reinterpret_cast<CREATESTRUCTW*>(lp);
       SetWindowLongPtrW(w, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(cs->lpCreateParams));
+    }
+    auto* self = reinterpret_cast<HotkeyBroker*>(GetWindowLongPtrW(w, GWLP_USERDATA));
+    if (self && self->window_ == w) {
+      if (msg == WM_TIMER || msg == kRefreshKeys) {
+        self->Refresh();
+        return 0;
+      }
+      if (msg == WM_HOTKEY) {
+        self->OnHotkey(wp, lp);
+        return 0;
+      }
     }
     if (msg == WM_CLOSE || (msg == WM_ENDSESSION && wp)) {
       PostQuitMessage(0);
@@ -73,6 +144,8 @@ class HotkeyBroker {
   }
 
   SharedOpen shared_;
+  HotkeySet keys_;
+  bool enabled_ = false;
   std::string profile_;
   HANDLE mutex_ = nullptr;
   ATOM atom_ = 0;

@@ -3136,3 +3136,33 @@ index 8d1f14e..7b6fc02 100644
 +        result = broker.Run(profile);
      }
    }
+diff --git a/src/win32/tip/tip_text_service.cc b/src/win32/tip/tip_text_service.cc
+index de761b9..26c6a79 100644
+--- a/src/win32/tip/tip_text_service.cc
++++ b/src/win32/tip/tip_text_service.cc
+@@ -1362,4 +1362,5 @@ class TipTextServiceImpl
+     }
+     ::DestroyWindow(task_window_handle_);
++    mimizc::RefreshBroker();
+     task_window_handle_ = nullptr;
+     return S_OK;
+@@ -1375,4 +1376,19 @@ class TipTextServiceImpl
+     if (window_handle == self->task_window_handle_) {
+       if (message == mimizc::kQueryTip) return self->ActiveRevision();
++      if (message == mimizc::kApplyOpen) {
++        if (!wparam || self->ActiveRevision() != wparam) return 0;
++        auto* thread = self->GetThreadContext();
++        if (!thread || static_cast<DWORD>(thread->shared_open().Read()) !=
++                           static_cast<DWORD>(lparam)) return 0;
++        wil::com_ptr_nothrow<ITfDocumentMgr> doc;
++        if (SUCCEEDED(self->thread_mgr_->GetFocus(&doc)) && doc &&
++            self->ActiveRevision() == wparam) {
++          // Broker has already published. Only apply the current preference.
++          thread->manual_open().ResetConflict();
++          thread->sync().Move(thread->GetFocusRevision());
++          TipEditSession::OnSetFocusAsync(self, doc.get());
++        }
++        return 0;
++      }
+       if (message == kUpdateUIMessage) {
+         self->OnUpdateUI();
