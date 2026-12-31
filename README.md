@@ -98,6 +98,30 @@ manual=true
 
 解除するには `manual=false` にするか、設定の「Mimizc 外観」で「完全手動切替を使用する」のチェックを外して適用し、Windows にサインインし直してください。詳細は [PLAN3](PLAN3.md) を参照してください。
 
+## Windows の常時切り替え可能モード（試験機能）
+
+入力欄にフォーカスがないときも、Mimizc が選択中と確認できる画面で、次の入力時のオン・オフを予約できます。初回は `%USERPROFILE%\AppData\LocalLow\Mimizc\input_control.ini` を次のように設定し、Windows にサインインし直してください。完全手動切替モードと併用する場合は `manual=true` も指定します。
+
+```ini
+version=1
+unified=true
+always_switch=true
+```
+
+| ショートカット | 動作 |
+| --- | --- |
+| Ctrl + Alt + Shift + I | オン |
+| Ctrl + Alt + Shift + O | オフ |
+| Ctrl + Alt + Shift + J | 反転（未初期化ならオン） |
+
+既定は無効です。`unified=true` が必要です。通常の変換・無変換キーの割り当ては変わりません。前景アプリに Mimizc の TIP が読み込まれていない場合や、選択中の IME を確認できない場合は利用できません。入力欄がないときの状態表示は未実装です。
+
+`always_switch=false` にすると、常駐中の broker が通常 2 秒以内に登録を解除します。いずれかのキーが競合した場合は 3 つとも登録を解除し、通常の IME 操作を維持します。設定の「Mimizc 外観」を開き直すと、競合したキーとエラー番号を確認できます。競合解消後は設定を適用するか、以下を実行して再登録します。broker が停止した場合も同じコマンドで起動できます。
+
+```bat
+"%ProgramFiles(x86)%\Mimizc\mimizc_broker.exe" --mode=input_control
+```
+
 ## Windows でのほかの IME との共存
 
 Windows x64 の検証環境で、ATOK、Google 日本語入力、Mozc、Mimizc の共存を確認しました。Windows キーとスペースキーを同時に押すと、4 製品がそれぞれ独立した入力方式として一覧に表示されます。

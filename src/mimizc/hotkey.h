@@ -7,12 +7,15 @@ inline constexpr wchar_t kBrokerWindow[] = L"Mimizc.Hotkeys.v1";
 inline constexpr UINT kQueryTip = WM_APP + 40;
 inline constexpr UINT kApplyOpen = WM_APP + 41;
 inline constexpr UINT kRefreshKeys = WM_APP + 42;
+inline constexpr UINT kReloadKeys = WM_APP + 43;
+inline constexpr wchar_t kFailedKey[] = L"Mimizc.FailedKey";
+inline constexpr wchar_t kKeyError[] = L"Mimizc.KeyError";
 inline constexpr UINT kModifiers = MOD_CONTROL | MOD_ALT | MOD_SHIFT;
 inline constexpr UINT kKeys[] = {'I', 'O', 'J'};
 
-inline void RefreshBroker() {
+inline void RefreshBroker(UINT message = kRefreshKeys) {
   if (HWND broker = FindWindowW(kBrokerWindow, nullptr))
-    PostMessageW(broker, kRefreshKeys, 0, 0);
+    PostMessageW(broker, message, 0, 0);
 }
 
 // No document or caret is required. Ask the foreground thread's own TIP,
@@ -24,6 +27,13 @@ struct ForegroundTip {
 };
 
 inline ForegroundTip QueryForegroundTip() {
+  HDESK desktop = OpenInputDesktop(0, FALSE, DESKTOP_READOBJECTS);
+  if (!desktop) return {};
+  wchar_t name[64]{};
+  DWORD size = 0;
+  const BOOL ok = GetUserObjectInformationW(desktop, UOI_NAME, name, sizeof(name), &size);
+  CloseDesktop(desktop);
+  if (!ok || _wcsicmp(name, L"Default")) return {};
   HWND foreground = GetForegroundWindow();
   const DWORD tid = GetWindowThreadProcessId(foreground, nullptr);
   if (!tid) return {};

@@ -3166,3 +3166,51 @@ index de761b9..26c6a79 100644
 +      }
        if (message == kUpdateUIMessage) {
          self->OnUpdateUI();
+diff --git a/src/gui/config_dialog/config_dialog.cc b/src/gui/config_dialog/config_dialog.cc
+index ce88ca9..48bb001 100644
+--- a/src/gui/config_dialog/config_dialog.cc
++++ b/src/gui/config_dialog/config_dialog.cc
+@@ -33,4 +33,7 @@
+ #include <QFile>
+ #include <QSaveFile>
++#include <QLabel>
++#include <QProcess>
++#include "mimizc/hotkey.h"
+ #include "base/system_util.h"
+ #include "mimizc/input_control.h"
+@@ -315,5 +318,20 @@ ConfigDialog::ConfigDialog()
+ #ifdef _WIN32
+   const auto profile = SystemUtil::GetUserProfileDirectory();
+-  if (mimizc::InputControl::FromProfile(profile).manual) {
++  const auto control = mimizc::InputControl::FromProfile(profile);
++  if (control.always_switch) {
++    const HWND broker = FindWindowW(mimizc::kBrokerWindow, nullptr);
++    const auto failed = reinterpret_cast<UINT_PTR>(GetPropW(broker, mimizc::kFailedKey));
++    if (!broker || failed) {
++      const auto error = reinterpret_cast<UINT_PTR>(GetPropW(broker, mimizc::kKeyError));
++      const auto message = !broker
++          ? tr("常時切り替えの broker が停止中です。適用で起動します。")
++          : tr("Ctrl+Alt+Shift+%1 を登録できません（エラー %2）。競合解消後に適用してください。")
++                .arg(QChar(static_cast<ushort>(failed))).arg(static_cast<uint>(error));
++      auto* label = new QLabel(message, appearance);
++      label->setWordWrap(true);
++      appearance->layout()->addWidget(label);
++    }
++  }
++  if (control.manual) {
+     auto* manual = new QCheckBox(
+         tr("完全手動切替を使用する（解除は再サインイン後に反映）"), appearance);
+@@ -458,4 +476,13 @@ bool ConfigDialog::Update() {
+     manual->setEnabled(false);
+   }
++  if (mimizc::InputControl::FromProfile(SystemUtil::GetUserProfileDirectory()).always_switch &&
++      !FindWindowW(mimizc::kBrokerWindow, nullptr)) {
++    if (!QProcess::startDetached(QCoreApplication::applicationDirPath() +
++                                    "/mimizc_broker.exe", {"--mode=input_control"})) {
++      QMessageBox::warning(this, windowTitle(), tr("broker を起動できませんでした。"));
++    }
++  } else {
++    mimizc::RefreshBroker(mimizc::kReloadKeys);
++  }
+   if (!WinUtil::SetIMEHotKeyDisabled(IMEHotKeyDisabledCheckBox->isChecked())) {
+     // Do not show any dialog here, since this operation will not fail

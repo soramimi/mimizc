@@ -17,12 +17,14 @@ class HotkeySet {
   }
   bool Register(HWND window, ForegroundTip target) {
     Clear();
+    failed_key_ = 0;
     if (!target.window) return false;
     window_ = window;
     first_ = first_ >= 0xbff8 ? 1 : first_ + 3;
     for (UINT key : kKeys) {
       if (!RegisterHotKey(window, first_ + count_, kModifiers | MOD_NOREPEAT, key)) {
         const DWORD error = GetLastError();
+        failed_key_ = key;
         Clear();
         SetLastError(error);
         return false;
@@ -33,6 +35,7 @@ class HotkeySet {
     return true;
   }
   ForegroundTip target() const { return target_; }
+  UINT failed_key() const { return failed_key_; }
   uint64_t Handle(SharedOpen& shared, ForegroundTip current, WPARAM id, LPARAM key) {
     if (!count_ || current != target_ || id < first_ || id >= first_ + count_ ||
         LOWORD(key) != kModifiers || HIWORD(key) != kKeys[id - first_]) return 0;
@@ -45,6 +48,7 @@ class HotkeySet {
   HWND window_ = nullptr;
   UINT first_ = 0;
   UINT count_ = 0;
+  UINT failed_key_ = 0;
 };
 
 // One owner on the prelauncher's message thread per interactive logon.
@@ -54,8 +58,13 @@ class HotkeyBroker {
   HotkeyBroker(const HotkeyBroker&) = delete;
   HotkeyBroker& operator=(const HotkeyBroker&) = delete;
   ~HotkeyBroker() {
+    if (hook_) UnhookWinEvent(hook_);
     keys_.Clear();
-    if (window_) DestroyWindow(window_);
+    if (window_) {
+      RemovePropW(window_, kFailedKey);
+      RemovePropW(window_, kKeyError);
+      DestroyWindow(window_);
+    }
     if (atom_) UnregisterClassW(kBrokerWindow, GetModuleHandleW(nullptr));
     if (mutex_) CloseHandle(mutex_);
   }
@@ -77,7 +86,7 @@ class HotkeyBroker {
     if (GetLastError() != ERROR_ALREADY_EXISTS) return true;
     CloseHandle(mutex_);
     mutex_ = nullptr;
-    RefreshBroker();
+    RefreshBroker(kReloadKeys);
     return false;
   }
 
@@ -94,9 +103,8 @@ class HotkeyBroker {
     window_ = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
         kBrokerWindow, L"", WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, wc.hInstance, this);
     if (!window_) return 1;
-    enabled_ = InputControl::FromProfile(profile_).always_switch;
-    if (!SetTimer(window_, 1, 200, nullptr)) return 1;
-    Refresh();
+    if (!SetTimer(window_, 1, 2000, nullptr)) return 1;
+    Reload(true);
     MSG msg{};
     int status;
     while ((status = GetMessageW(&msg, nullptr, 0, 0)) > 0) {
@@ -107,15 +115,51 @@ class HotkeyBroker {
   }
 
  private:
+  static void CALLBACK ForegroundChanged(HWINEVENTHOOK, DWORD, HWND, LONG,
+                                         LONG, DWORD, DWORD) {
+    RefreshBroker();
+  }
+  void Reload(bool force) {
+    const bool enabled = InputControl::FromProfile(profile_).always_switch;
+    if (!force && enabled == enabled_) return;
+    enabled_ = enabled;
+    keys_.Clear();
+    failed_ = false;
+    RemovePropW(window_, kFailedKey);
+    RemovePropW(window_, kKeyError);
+    if (hook_) UnhookWinEvent(hook_);
+    hook_ = nullptr;
+    KillTimer(window_, 2);
+    if (!enabled_) return;
+    hook_ = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND,
+                            nullptr, ForegroundChanged, 0, 0, WINEVENT_OUTOFCONTEXT);
+    // The timer also covers missed activation notices and hung clients.
+    if (!SetTimer(window_, 2, 250, nullptr)) {
+      failed_ = true;
+      return;
+    }
+    Refresh();
+  }
   void Refresh() {
-    const auto tip = enabled_ ? QueryForegroundTip() : ForegroundTip{};
+    if (!enabled_ || failed_) return;
+    const auto tip = QueryForegroundTip();
     if (tip == keys_.target()) return;
     keys_.Clear();
-    if (tip.window) keys_.Register(window_, tip);
+    if (tip.window && !keys_.Register(window_, tip)) {
+      const DWORD error = GetLastError();
+      failed_ = true;
+      SetPropW(window_, kFailedKey, reinterpret_cast<HANDLE>(UINT_PTR(keys_.failed_key())));
+      SetPropW(window_, kKeyError, reinterpret_cast<HANDLE>(UINT_PTR(error)));
+    }
   }
   void OnHotkey(WPARAM id, LPARAM key) {
-    if (!enabled_) return;
+    Reload(false);
+    if (!enabled_ || failed_) return;
     auto tip = QueryForegroundTip();
+    if (tip != keys_.target()) {
+      keys_.Clear();
+      return;
+    }
     const auto snapshot = keys_.Handle(shared_, tip, id, key);
     if (snapshot)
       PostMessageW(tip.window, kApplyOpen, tip.revision, static_cast<DWORD>(snapshot));
@@ -127,7 +171,11 @@ class HotkeyBroker {
     }
     auto* self = reinterpret_cast<HotkeyBroker*>(GetWindowLongPtrW(w, GWLP_USERDATA));
     if (self && self->window_ == w) {
-      if (msg == WM_TIMER || msg == kRefreshKeys) {
+      if (msg == kReloadKeys || (msg == WM_TIMER && wp == 1)) {
+        self->Reload(msg == kReloadKeys);
+        return 0;
+      }
+      if ((msg == WM_TIMER && wp == 2) || msg == kRefreshKeys) {
         self->Refresh();
         return 0;
       }
@@ -146,6 +194,8 @@ class HotkeyBroker {
   SharedOpen shared_;
   HotkeySet keys_;
   bool enabled_ = false;
+  bool failed_ = false;
+  HWINEVENTHOOK hook_ = nullptr;
   std::string profile_;
   HANDLE mutex_ = nullptr;
   ATOM atom_ = 0;

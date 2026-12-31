@@ -1,7 +1,8 @@
 #include "mimizc/hotkey_broker.h"
 #include <cassert>
+#include <cstdlib>
 
-int main() {
+int main(int argc, char** argv) {
   using namespace mimizc;
   SharedOpen shared;
   assert(shared.Connect(L".test.hotkey." + std::to_wstring(GetCurrentProcessId())));
@@ -9,6 +10,13 @@ int main() {
   // identity; no messages are sent to that window and no keys are injected.
   ForegroundTip tip{GetDesktopWindow(), 1};
   HotkeySet keys;
+  if (argc == 2 && std::string_view(argv[1]) == "--abandon") {
+    HWND window = CreateWindowW(L"STATIC", L"", 0, 0, 0, 0, 0, HWND_MESSAGE,
+                                nullptr, GetModuleHandleW(nullptr), nullptr);
+    assert(window && keys.Register(window, tip));
+    // Simulate loss of the message thread without running the RAII cleanup.
+    std::_Exit(0);
+  }
   assert(!keys.Register(nullptr, {}));
   assert(keys.Register(nullptr, tip));
   const LPARAM toggle = MAKELPARAM(kModifiers, 'J');
@@ -34,6 +42,7 @@ int main() {
   assert(RegisterHotKey(nullptr, 100, kModifiers, 'O'));
   assert(!keys.Register(nullptr, tip));
   assert(GetLastError() == ERROR_HOTKEY_ALREADY_REGISTERED);
+  assert(keys.failed_key() == 'O');
   assert(RegisterHotKey(nullptr, 101, kModifiers, 'I'));
   assert(UnregisterHotKey(nullptr, 101));
   assert(UnregisterHotKey(nullptr, 100));
