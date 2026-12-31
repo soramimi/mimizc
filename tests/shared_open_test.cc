@@ -1,4 +1,5 @@
 #include "mimizc/shared_open.h"
+#include "mimizc/input_control.h"
 #include <cassert>
 #include <iostream>
 
@@ -38,6 +39,20 @@ int wmain(int argc, wchar_t** argv) {
   }
   SharedOpen state;
   if (!state.Connect(suffix)) return 2;
+  if (mode == L"manual") {
+    mimizc::ManualOpen a, b;
+    SharedOpen* local = nullptr;
+    assert(a.Remember(local, false, true));
+    assert(a.Remember(local, true, true) && a.Desired(local) == false);
+    assert(!b.Desired(local) && !state.Read());
+    SharedOpen peer;
+    assert(peer.Connect(suffix));
+    assert(a.Remember(&state, true));
+    assert(b.Desired(&peer) == true);
+    assert(b.Remember(&peer, false));
+    assert(a.Desired(&state) == false);
+    return 0;
+  }
   if (mode == L"hold") {
     assert(!state.Read());
     assert(state.Publish(true, true));

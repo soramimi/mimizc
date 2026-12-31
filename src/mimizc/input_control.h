@@ -75,7 +75,17 @@ class ManualOpen {
     consumed_ = id;
     return true;
   }
-  std::optional<bool> desired;
+  // The caller supplies a mapping only in unified mode.
+  template <class Mapping>
+  std::optional<bool> Desired(const Mapping* shared) const {
+    return shared ? Mapping::Value(shared->Read()) : desired_;
+  }
+  template <class Mapping>
+  bool Remember(Mapping* shared, bool open, bool initial = false) {
+    if (shared) return shared->Publish(open, initial) != 0;
+    if (!initial || !desired_) desired_ = open;
+    return true;
+  }
   // One correction per focus generation or successful explicit operation.
   void ResetConflict() { attempted_ = false; }
   bool RequestRestore(bool current, std::optional<bool> wanted) {
@@ -88,6 +98,7 @@ class ManualOpen {
  private:
   uint64_t issued_ = 0;
   uint64_t consumed_ = 0;
+  std::optional<bool> desired_;
   bool attempted_ = false;
 };
 

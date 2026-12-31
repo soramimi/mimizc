@@ -4,6 +4,26 @@
 
 int main() {
   using namespace mimizc;
+  const auto manual = InputControl::Parse("version=1\nmanual=true");
+  assert(manual.manual && !manual.unified);
+  const auto both = InputControl::Parse("manual=true\r\nversion=1\r\nunified=true");
+  assert(both.manual && both.unified);
+  const auto off = InputControl::Parse("version=1\nmanual=false\nunified=false");
+  assert(!off.manual && !off.unified);
+  assert(!InputControl::Parse("version=1\nmanual=true\nmanual=true").manual);
+  assert(!InputControl::Parse("manual=true").manual);
+  ManualOpen state;
+  assert(!state.Consume(0));
+  const auto old = state.Issue();
+  const auto next = state.Issue();
+  assert(state.Consume(next) && !state.Consume(next) && !state.Consume(old));
+  for (bool open : {true, false}) {
+    state.ResetConflict();
+    assert(!state.RequestRestore(open, {}));
+    assert(!state.RequestRestore(open, open));
+    assert(state.RequestRestore(!open, open));
+    assert(!state.RequestRestore(!open, open));
+  }
   assert(IsNotepadBody(L"Notepad", L"NotepadTextBox", L"RichEditD2DPT", true, false));
   assert(!IsNotepadBody(L"Other", L"NotepadTextBox", L"RichEditD2DPT", true, false));
   assert(!IsNotepadBody(L"Notepad", L"Search", L"RichEditD2DPT", true, false));

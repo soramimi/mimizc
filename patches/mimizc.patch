@@ -2955,3 +2955,78 @@ index b62fa1d..ec098f0 100644
 +        thread->manual_open().RequestRestore(open, thread->DesiredOpen())) {
        thread->sync().Move(revision);
        if (OnSetFocusAsync(text_service, document_manager.get())) return true;
+diff --git a/src/win32/tip/tip_input_mode_manager_test.cc b/src/win32/tip/tip_input_mode_manager_test.cc
+index 939b068..df7fa1a 100644
+--- a/src/win32/tip/tip_input_mode_manager_test.cc
++++ b/src/win32/tip/tip_input_mode_manager_test.cc
+@@ -385,4 +385,26 @@ TEST(TipInputModeManagerTest, InputScopeOnSetFocus_GitHubIssue826) {
+ }
+ 
++TEST(TipInputModeManagerTest, ManualScopes) {
++  for (auto config : {GetGlobalMode(), GetThreadLocalMode()}) {
++    TipInputModeManager manager(config);
++    manager.SetManual(true);
++    manager.OnInitialize(true, kNativeHiragana);
++    for (auto scope : {IS_DEFAULT, IS_URL, IS_EMAIL_SMTPEMAILADDRESS, IS_NUMBER}) {
++      manager.OnSetFocus(true, kNativeHiragana, {scope});
++      EXPECT_TRUE(manager.GetEffectiveOpenClose());
++    }
++    manager.OnChangeInputScope({IS_PRIVATE});
++    EXPECT_TRUE(manager.HasPrivateInputScope());
++    EXPECT_TRUE(manager.GetEffectiveOpenClose());
++    manager.OnChangeInputScope({IS_PASSWORD, IS_HIRAGANA});
++    manager.OnChangeOpenClose(true);
++    EXPECT_FALSE(manager.GetEffectiveOpenClose());
++    manager.OnChangeInputScope({IS_DEFAULT});
++    EXPECT_TRUE(manager.GetEffectiveOpenClose());
++    manager.OnSetFocus(false, kNativeHiragana, {IS_HIRAGANA});
++    EXPECT_FALSE(manager.GetEffectiveOpenClose());
++  }
++}
++
+ TEST(TipInputModeManagerTest, HasPrivateInputScope) {
+   TipInputModeManager input_mode_manager(GetThreadLocalMode());
+diff --git a/src/session/session_test.cc b/src/session/session_test.cc
+index df9b13d..7d61f47 100644
+--- a/src/session/session_test.cc
++++ b/src/session/session_test.cc
+@@ -5720,4 +5720,21 @@ TEST_F(SessionTest, CompositionModeOutputHasCandidates) {
+ }
+ 
++TEST_F(SessionTest, MimizcExplicitOpen) {
++  Session session(*engine_);
++  InitSessionToPrecomposition(&session);
++  commands::Command command;
++  SendSpecialKey(commands::KeyEvent::OFF, &session, &command);
++  ASSERT_TRUE(command.output().has_mimizc_key_open());
++  EXPECT_FALSE(command.output().mimizc_key_open());
++  EXPECT_FALSE(command.output().status().activated());
++  SendSpecialKey(commands::KeyEvent::ON, &session, &command);
++  EXPECT_TRUE(command.output().mimizc_key_open());
++  EXPECT_TRUE(command.output().status().activated());
++  SendKey("a", &session, &command);
++  EXPECT_FALSE(command.output().has_mimizc_key_open());
++  SendSpecialKey(commands::KeyEvent::ENTER, &session, &command);
++  EXPECT_FALSE(command.output().has_mimizc_key_open());
++}
++
+ TEST_F(SessionTest, PerformedCommand) {
+   Session session(*engine_);
+diff --git a/src/win32/tip/tip_thread_context.h b/src/win32/tip/tip_thread_context.h
+index a1c8b38..5e6d75d 100644
+--- a/src/win32/tip/tip_thread_context.h
++++ b/src/win32/tip/tip_thread_context.h
+@@ -55,11 +55,8 @@ class TipThreadContext {
+   bool controls_open() const { return manual_ || unified_; }
+   std::optional<bool> DesiredOpen() const {
+-    return unified_ ? mimizc::SharedOpen::Value(shared_open_.Read())
+-                    : manual_open_.desired;
++    return manual_open_.Desired(unified_ ? &shared_open_ : nullptr);
+   }
+   bool RememberOpen(bool open, bool initial = false) {
+-    if (unified_) return shared_open_.Publish(open, initial) != 0;
+-    if (!initial || !manual_open_.desired) manual_open_.desired = open;
+-    return true;
++    return manual_open_.Remember(unified_ ? &shared_open_ : nullptr, open, initial);
+   }
+   bool unified() const { return unified_; }

@@ -8,7 +8,7 @@ P0 は切り替えの規則と入力保護、P1 は互換性検証、P2 は追�
 - [x] P0-2　明示的なオン・オフ操作をキーマップ解決後に判定し、変更元を分類する。
 - [x] P0-3　入力属性と外部の開閉通知による自動変更を分けて抑制する。
 - [x] P0-4　機密欄・IME 無効欄の保護、自己通知の抑制、競合時の停止条件を実装する。
-- [ ] P0-5　手動モード単独、統一モード併用、両方オフの回帰試験を通す。
+- [x] P0-5　手動モード単独、統一モード併用、両方オフの回帰試験を通す。
 - [ ] P1-1　ブラウザー、Office、Electron、従来の IMM32 アプリで制約を確認する。
 - [ ] P2-1　クリックや支援機器による切り替えを別設定で認めるか判断する。
 
@@ -51,3 +51,17 @@ P0 は切り替えの規則と入力保護、P1 は互換性検証、P2 は追�
 | 手動単独と統一併用 | 別スレッドへの希望状態の伝播は統一併用時だけ起きる |
 
 Mimizc の DLL 自体が保護ソフトにブロックされたケースは、状態制御の失敗と区別して記録する。
+
+## P0 の実装・検証記録（2026-12-31）
+
+Windows x64 で `make -f Makefile-win` による MSI 生成と自動テストを確認した。設定は [README](README.md) を参照。既定は無効。サーバーがキー割り当てを解決した結果を `Output.mimizc_key_open` で TIP に返すため、サーバーと TIP は同じ版を使用する。TSF の予約キーも通常の OnKeyDown 経由で処理し、タスクバー操作やテストキーでは希望状態を更新しない。
+
+- `bazelisk --nowindows_enable_symlinks test //win32/tip:tip_input_mode_manager_test //session:session_test --config release_build --platforms=//:windows-x86_64 --noenable_runfiles --host_copt=/Ithird_party/llvm/lib/clang/23/include --copt=/Ithird_party/llvm/lib/clang/23/include` を `build/mozc/src` で実行し、両ターゲット合格。既存の通常動作、手動時の入力属性と保護、明示的な開閉と通常入力・確定の区別を確認した。
+- [PLAN2](PLAN2.md) と同じ手順で `build\input_control_test.exe` と `python tests/shared_open_test.py` が合格。設定、操作番号の重複排除、自己通知、競合時の停止と再開、手動単独の分離、統一併用時の共有、x86/x64 相互接続を検証した。
+- VS 2022 の x64 開発者コマンドプロンプトで `cl /EHsc /std:c++20 /Fo:build/manual_ime.obj /Fe:build/manual_ime.exe tests/manual_ime.cc user32.lib imm32.lib` のコンパイルに成功した。
+
+### 実機での確認手順
+
+新しい MSI のインストール後に各設定でサインインし直し、`build\manual_ime.exe` を 2 つ起動する。`Normal` 欄でキー操作後、`Focus ON` と `Focus OFF` の欄を順に選ぶ。ボタンからも逆方向の開閉を要求する。`Request` は要求値、`API` は戻り値、`Immediate` と `300ms` は要求直後と 300 ミリ秒後の IMM32 の値、`Now` は現在値。`Desired` と `Effective` は TIP がこのテストウィンドウに通知した直近の希望状態と実効状態で、未取得は -1。入力文字列は記録しない。
+
+実際の IMM32 通知の順序、変換中の連続要求、フォーカス移動時の最初の文字、設定画面での解除は未検証。P1 のアプリ別試験とあわせて確認する。

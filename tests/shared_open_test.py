@@ -12,6 +12,7 @@ for exe, machine in [(x86, 0x14C), (x64, 0x8664)]:
     offset = struct.unpack_from("<I", image, 60)[0]
     assert struct.unpack_from("<H", image, offset + 4)[0] == machine, exe
 for owner, peer in [(x64, x86), (x86, x64)]:
+    subprocess.run([peer, name, "manual"], check=True, timeout=10)
     subprocess.run([peer, name, "fallback"], check=True, timeout=10)
     with subprocess.Popen([owner, name, "hold"], stdin=subprocess.PIPE,
                           stdout=subprocess.PIPE, text=True) as process:
