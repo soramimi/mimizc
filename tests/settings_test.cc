@@ -71,6 +71,8 @@ int main(int argc, char** argv) {
   QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, dir.path());
   const auto ini = dir.filePath("input_control.ini");
   InputTab input(ini, [] {});
+  assert(input.frameShape() == QFrame::NoFrame);
+  assert(!input.widget()->autoFillBackground() && !input.viewport()->autoFillBackground());
   input.setAttribute(Qt::WA_DontShowOnScreen);
   input.resize(460, 360);
   input.show();

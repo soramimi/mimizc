@@ -55,7 +55,11 @@ class InputTab final : public QScrollArea {
     auto* reset = new QPushButton(tr("入力制御を初期化"));
     reset->setAutoDefault(false);
     form->addRow(reset);
+    // Let the tab pane supply the border and background, even when scrolling.
+    setFrameShape(QFrame::NoFrame);
     setWidget(body);
+    body->setAutoFillBackground(false);
+    viewport()->setAutoFillBackground(false);
     setWidgetResizable(true);
     setTabOrder(&unified_, &manual_);
     setTabOrder(&manual_, &always_);

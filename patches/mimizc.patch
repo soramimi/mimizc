@@ -1608,25 +1608,27 @@ index 1c4726b..966d775 100644
      target_compatible_with = ["@platforms//os:windows"],
  )
 diff --git a/src/gui/about_dialog/about_dialog.cc b/src/gui/about_dialog/about_dialog.cc
-index d457b92..ac36cbd 100644
+index d457b92..f79077c 100644
 --- a/src/gui/about_dialog/about_dialog.cc
 +++ b/src/gui/about_dialog/about_dialog.cc
-@@ -98,6 +98,8 @@ AboutDialog::AboutDialog(QWidget *parent)
-   setAutoFillBackground(true);
-   std::string version_info = "(" + Version::GetMozcVersion() + ")";
-   version_label->setText(QLatin1String(version_info.c_str()));
-+  // The product and issue links point to the upstream Mozc project.
-+  label_terms->setText(label_terms->text().replace("[ProductName]", "Mozc"));
-   GuiUtil::ReplaceWidgetLabels(this);
+@@ -69,8 +69,8 @@ QString ReplaceString(const QString &str) {
+           "https://support.google.com/gboard/community?hl=ja");
+   Replace(replaced, "[ForumName]", QObject::tr("product forum"));
+ #else  // GOOGLE_JAPANESE_INPUT_BUILD
+-  Replace(replaced, "[ProductUrl]", "https://github.com/google/mozc");
+-  Replace(replaced, "[ForumUrl]", "https://github.com/google/mozc/issues");
++  Replace(replaced, "[ProductUrl]", "https://github.com/soramimi/mimizc");
++  Replace(replaced, "[ForumUrl]", "https://github.com/soramimi/mimizc/issues");
+   Replace(replaced, "[ForumName]", QObject::tr("issues"));
+ #endif  // GOOGLE_JAPANESE_INPUT_BUILD
  
-   QPalette palette;
-@@ -118,6 +120,24 @@ AboutDialog::AboutDialog(QWidget *parent)
+@@ -118,6 +118,24 @@ AboutDialog::AboutDialog(QWidget *parent)
    SetLabelText(label_terms);
    SetLabelText(label_credits);
  
 +  const bool japanese = QLocale::system().language() == QLocale::Japanese;
 +  const QString notice = japanese
-+      ? QStringLiteral("原作（Mozc）　%1\n改変版（Mimizc）　%2\n\n"
++      ? QStringLiteral("原作（Mozc）　%1\n改変（Mimizc）　%2\n\n"
 +                       "Mimizc は Google とは関係のない独立したプロジェクトです。")
 +      : QStringLiteral("Original (Mozc)  %1\nModifications (Mimizc)  %2\n\n"
 +                       "Mimizc is an independent project unaffiliated with Google.");
